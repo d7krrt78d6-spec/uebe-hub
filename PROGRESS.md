@@ -94,3 +94,17 @@
 **Noch nicht geprüft**
 - Echte Bildschirmsperre und Wake Lock auf dem iPad, Signalton und Vibration (iOS hat keine Vibration im Browser), App-Neustart als installierte PWA.
 - Der Verlauf-Bildschirm zeigt Einheiten erst in Meilenstein 6.
+
+## Meilenstein 6: Verlauf & Startseite (fertig)
+
+**Umfang**
+- `src/lib/stats.ts` (rein, getestet): Wochen ab Montag mit KW, Minuten pro Woche, pro Tag und pro Kategorie (nach Hauptkategorie, gelöschte Übungen als eigene Zeile), letzte Einheit, „Lange nicht geübt“ (5 aktive Übungen mit ältestem `lastPracticedAt`, nie geübte zuerst), Backup-Erinnerung, „vor X Tagen“.
+- Verlauf (`/verlauf`): Wochenübersicht mit Blättern durch die Wochen, schlichte Balken ohne Chart-Bibliothek (Minuten pro Tag und pro Kategorie, Pausen nicht eingerechnet), Liste aller Einheiten (Datum, Dauer, Bewertung, erledigte Übungen), Detailansicht mit Einträgen, Tempo und Notizen, Einheit löschen.
+- Löschen einer Einheit berechnet `practiceCount` und `lastPracticedAt` der betroffenen Übungen aus den übrigen Einheiten neu (`src/db/sessions.ts`).
+- Startseite: Kurzstatistik (Minuten diese Woche, letzte Einheit), „Lange nicht geübt“ mit Hinweis, wie lange es her ist, Backup-Hinweis (älter als 14 Tage, oder noch nie und es gibt Daten), Hinweis bei nicht dauerhaftem Speicher (aus Meilenstein 1).
+
+**Prüfungen**
+- `npm run check` 0 Fehler, 86 Tests grün (Wochengrenzen, Tagesbuckets, Kategorie-Minuten, Backup-Logik, Löschen mit Neuberechnung).
+- Im Browser: Verlauf mit Wochenansicht, Detail, Löschen (Zähler zurückgesetzt), Startseite mit Statistik und Backup-Hinweis.
+
+**Hinweis:** Der Backup-Hinweis verweist auf die Einstellungen, der Export selbst folgt in Meilenstein 7.

@@ -3,9 +3,9 @@
   import { deleteTemplate, listTemplates, openTemplateAsDraft, saveDraft } from "../db/programs";
   import { clearPractice } from "../db/practice";
   import type { PracticeState } from "../practice/engine";
-  import type { Category, Exercise, Program } from "../db/types";
+  import type { Category, Exercise, Program, Session } from "../db/types";
   import { app, updateSettings } from "../lib/app.svelte";
-  import { daysSince } from "../lib/exerciseQuery";
+  import { agoLabel, backupStatus, latestSession, staleExercises, startOfWeek, sessionsInWeek, weekMinutes } from "../lib/stats";
   import { generateProgram, LENGTHS, type ProgramLength } from "../generator";
   import { live } from "../lib/live.svelte";
   import { navigate } from "../lib/router.svelte";
@@ -22,11 +22,15 @@
 
   let focus = $state<string[]>([]);
   const pauses = $derived(app.settings?.pausesEnabled ?? true);
-  const stale = $derived(
-    exercises.value
-      .filter((e) => e.active)
-      .sort((a, b) => daysSince(b.lastPracticedAt, new Date()) - daysSince(a.lastPracticedAt, new Date()))
-      .slice(0, 5),
+  const sessions = live<Session[]>(() => db.sessions.toArray(), []);
+  const hasSources = live<boolean>(async () => (await db.pages.count()) > 0, false);
+  const stale = $derived(staleExercises(exercises.value, 5));
+  const weekStart = startOfWeek(new Date());
+  const weekMin = $derived(weekMinutes(sessions.value, weekStart));
+  const weekCount = $derived(sessionsInWeek(sessions.value, weekStart).length);
+  const last = $derived(latestSession(sessions.value));
+  const backup = $derived(
+    backupStatus(app.settings?.lastBackupAt, new Date(), exercises.value.length > 0 || hasSources.value || sessions.value.length > 0),
   );
 
   function toggleFocus(id: string) {
@@ -77,6 +81,13 @@
   </div>
 {/if}
 
+{#if backup.due}
+  <div class="notice" role="status">
+    {backup.days === undefined ? "Du hast noch kein Backup erstellt." : `Dein letztes Backup ist ${backup.days} Tage alt.`}
+    Sichere deine Daten unter <a href="#/einstellungen">Einstellungen</a>.
+  </div>
+{/if}
+
 <h2>Programm erstellen</h2>
 {#if exercises.loaded && counts.active === 0}
   <div class="notice" role="status">
@@ -118,19 +129,36 @@
   </ul>
 {/if}
 
+<h2>Statistik</h2>
+<div class="card statrow">
+  <div><strong>{weekMin}</strong><span>Min. diese Woche{weekCount ? ` (${weekCount} ${weekCount === 1 ? "Einheit" : "Einheiten"})` : ""}</span></div>
+  <div>
+    {#if last}
+      <strong>{agoLabel(last.startedAt, new Date())}</strong>
+      <span><a href={`#/verlauf/${last.id}`}>Letzte Einheit</a>: {last.actualMin} Min.</span>
+    {:else}
+      <strong>–</strong><span>Noch keine Einheit</span>
+    {/if}
+  </div>
+</div>
+
 {#if stale.length}
   <h2>Lange nicht geübt</h2>
   <ul class="tpl">
     {#each stale as e (e.id)}
       <li><a class="card row" href={`#/uebungen/${e.id}`}>
         <strong>{e.title}</strong>
-        <span class="muted">{e.lastPracticedAt ? `zuletzt ${new Date(e.lastPracticedAt).toLocaleDateString("de-DE")}` : "noch nie"}</span>
+        <span class="muted">{e.lastPracticedAt ? `zuletzt ${agoLabel(e.lastPracticedAt, new Date())}` : "noch nie"}</span>
       </a></li>
     {/each}
   </ul>
 {/if}
 
 <style>
+  .statrow { display: flex; gap: 2.5rem; flex-wrap: wrap; }
+  .statrow div { display: grid; }
+  .statrow strong { font-size: 1.8rem; }
+  .statrow span { color: var(--text-muted); font-size: .9rem; }
   .resume { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
   .rbtns { display: flex; gap: .6rem; }
   .btn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border-radius: 12px; text-decoration: none; border: 1px solid var(--border); background: var(--surface); color: inherit; }
