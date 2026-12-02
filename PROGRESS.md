@@ -108,3 +108,18 @@
 - Im Browser: Verlauf mit Wochenansicht, Detail, Löschen (Zähler zurückgesetzt), Startseite mit Statistik und Backup-Hinweis.
 
 **Hinweis:** Der Backup-Hinweis verweist auf die Einstellungen, der Export selbst folgt in Meilenstein 7.
+
+## Meilenstein 7: Backup (fertig)
+
+**Umfang**
+- `src/backup/`: `format.ts` (Aufbau von `data.json`, Prüfung, schrittweise Migration älterer `schemaVersion`, lesbare Fehlertexte), `export.ts`, `import.ts`.
+- Export: `uebe-hub-backup-YYYY-MM-DD.zip` mit `data.json` (alle Tabellen außer Bildern und der laufenden Einheit, mit `schemaVersion` und `exportedAt`) und `pages/<pageId>.jpg`. Bilder werden unkomprimiert abgelegt (STORE), Thumbnails nicht exportiert. Fortschrittsanzeige. Teilen über das Share-Sheet (`navigator.share` mit Datei), sonst Download; beides wird erst per Tipp ausgelöst, weil Safari es nach langer Arbeit sonst ablehnt. `lastBackupAt` wird nach erfolgreichem Teilen oder Herunterladen gesetzt.
+- Import: Datei prüfen und Zusammenfassung zeigen (Quellen, Seiten, Übungen, Einheiten, Exportdatum), Modus **Ersetzen**. Reihenfolge für Sicherheit: erst die Bilder, dann ein einziger Transaktionsschritt, der alle Tabellen tauscht und verwaiste Bilder entfernt, danach werden die Thumbnails neu erzeugt. Schlägt ein Bild fehl oder ist das Backup unvollständig, bleiben die alten Daten unverändert. Einstellungen kommen aus dem Backup, der gerätespezifische Speicherstatus (`persistStatus`) bleibt lokal.
+- Datenformat bleibt mergefähig (stabile UUIDs, `updatedAt`), Zusammenführen ist weiterhin eine spätere Erweiterung.
+
+**Prüfungen**
+- `npm run check` 0 Fehler, 96 Tests grün, darunter der Roundtrip (Export → Zurücksetzen → Import ergibt identische Tabellen und byteidentische Notenbilder), Thumbnails, STORE-Kompression, Fehlerfälle (kein ZIP, fehlende data.json, falsches Format, neuere Version, unvollständig, Abbruch mitten im Import), Migration von Version 1.
+- Im Browser: 231 Seiten (10,7 MB): Export in 0,4 s, Daten zurücksetzen, Import in 12 s (überwiegend Thumbnails), danach identische Zähler und identische Bildbytes.
+
+**Noch nicht geprüft**
+- Teilen und Speichern in der Dateien-App auf dem iPad, sehr große Backups (mehrere hundert MB) auf dem iPad mit begrenztem Arbeitsspeicher (JSZip hält das Archiv im Speicher).

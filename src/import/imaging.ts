@@ -98,3 +98,21 @@ export async function rotateImage(blob: Blob, dir: 1 | -1): Promise<RenderedPage
     d.close();
   }
 }
+
+/** ~300 px JPEG thumbnail of a stored page image (used to rebuild thumbnails after a backup import). */
+export async function thumbnailFromBlob(blob: Blob): Promise<Blob> {
+  const d = await decode(blob);
+  try {
+    const t = fitDims(d.w, d.h, THUMB_EDGE);
+    const c = makeCanvas(t.width, t.height);
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, t.width, t.height);
+    ctx.drawImage(d.source, 0, 0, t.width, t.height);
+    const out = await canvasToJpeg(c, 0.75);
+    releaseCanvas(c);
+    return out;
+  } finally {
+    d.close();
+  }
+}

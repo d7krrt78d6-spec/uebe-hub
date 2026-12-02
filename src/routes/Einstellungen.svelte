@@ -4,6 +4,7 @@
   import { resetAllData } from "../db/seed";
   import { formatBytes, readStorageInfo, requestPersistence, type StorageInfo } from "../db/storage";
   import type { Settings, ThemeSetting } from "../db/types";
+  import BackupSection from "../components/BackupSection.svelte";
   import { app, reloadSettings, updateSettings } from "../lib/app.svelte";
 
   let storage = $state<StorageInfo>({ persisted: "unsupported" });
@@ -99,14 +100,7 @@
   {/if}
 </div>
 
-<h2>Backup</h2>
-<div class="card rows">
-  <div class="actions">
-    <button disabled>Backup exportieren</button>
-    <button disabled>Backup importieren</button>
-  </div>
-  <p class="muted hint">Folgt in Meilenstein 7.</p>
-</div>
+<BackupSection />
 
 <h2>Daten</h2>
 <div class="card rows">
