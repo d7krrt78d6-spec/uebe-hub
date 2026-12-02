@@ -198,7 +198,11 @@
   {/if}
 
   {#if viewerAt !== null}
-    <ScoreViewer overlay {refs} start={viewerAt} title={s.title} onclose={() => (viewerAt = null)} />
+    <ScoreViewer
+      overlay {refs} start={viewerAt} title={s.title} onclose={() => (viewerAt = null)}
+      markLabel="+ Übung daraus erstellen"
+      onmark={(i) => { const pid = pages.value[i]?.id; viewerAt = null; navigate(`/uebungen/neu?source=${id}&page=${pid}&crop=1`); }}
+    />
   {/if}
 {/if}
 

@@ -1,0 +1,116 @@
+<script lang="ts">
+  import { db } from "../db/db";
+  import { deleteExercise, setFlag } from "../db/exercises";
+  import type { Category, Exercise, Session, Source } from "../db/types";
+  import ScoreViewer from "../components/ScoreViewer.svelte";
+  import { live } from "../lib/live.svelte";
+  import { navigate } from "../lib/router.svelte";
+
+  let { id }: { id: string } = $props();
+
+  const phaseLabel = { warmup: "Einblasen", technique: "Technik", repertoire: "Repertoire", cooldown: "Cool-down" } as const;
+
+  // svelte-ignore state_referenced_locally
+  const exercise = live<Exercise | undefined>(() => db.exercises.get(id), undefined);
+  const categories = live<Category[]>(() => db.categories.toArray(), []);
+  const sources = live<Source[]>(() => db.sources.toArray(), []);
+  // svelte-ignore state_referenced_locally
+  const history = live<{ session: Session; entry: Session["entries"][number] }[]>(async () => {
+    const out: { session: Session; entry: Session["entries"][number] }[] = [];
+    const all = await db.sessions.orderBy("startedAt").reverse().toArray();
+    for (const s of all) for (const entry of s.entries) if (entry.exerciseId === id) out.push({ session: s, entry });
+    return out.slice(0, 10);
+  }, []);
+
+  const e = $derived(exercise.value);
+  const cats = $derived(e ? e.categoryIds.map((cid) => categories.value.find((c) => c.id === cid)).filter((c): c is Category => !!c) : []);
+  const source = $derived(e?.sourceId ? sources.value.find((s) => s.id === e.sourceId) : undefined);
+
+  async function remove() {
+    if (!e || !confirm(`„${e.title}“ löschen? Der Verlauf bleibt erhalten.`)) return;
+    await deleteExercise(db, id);
+    navigate("/uebungen");
+  }
+
+  const fmt = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+</script>
+
+<p><a href="#/uebungen">‹ Übungen</a></p>
+
+{#if exercise.loaded && !e}
+  <h1>Übung nicht gefunden</h1>
+{:else if e}
+  <div class="head">
+    <h1>{e.title}</h1>
+    <button class="star" class:on={e.favorite} aria-pressed={e.favorite} aria-label="Favorit" onclick={() => setFlag(db, id, "favorite", !e.favorite)}>{e.favorite ? "★" : "☆"}</button>
+  </div>
+  <div class="chips">
+    {#each cats as c, i (c.id)}<span class="chip" style:--c={c.color}>{i === 0 ? "★ " : ""}{c.name}</span>{/each}
+    {#if cats[0]}<span class="muted">Abschnitt: {phaseLabel[cats[0].phase]}</span>{/if}
+    {#if !e.active}<span class="muted">· inaktiv</span>{/if}
+  </div>
+
+  <div class="actions">
+    <button class="primary" disabled title="Der Übe-Modus folgt in Meilenstein 5">Jetzt üben</button>
+    <button disabled title="Programme folgen in Meilenstein 4">Zum Programm hinzufügen</button>
+    <a class="btn" href={`#/uebungen/${id}/bearbeiten`}>Bearbeiten</a>
+    <button onclick={() => setFlag(db, id, "active", !e.active)}>{e.active ? "Deaktivieren" : "Aktivieren"}</button>
+    <button class="danger" onclick={remove}>Löschen</button>
+  </div>
+
+  <div class="viewer">
+    {#if e.pageRefs.length}
+      <ScoreViewer refs={e.pageRefs} title={e.title} />
+    {:else}
+      <p class="muted pad">Keine Noten verknüpft. Unter „Bearbeiten“ lässt sich eine Seite oder ein Ausschnitt wählen.</p>
+    {/if}
+  </div>
+
+  <h2>Angaben</h2>
+  <dl class="card facts">
+    <div><dt>Quelle</dt><dd>{source ? source.title : "–"}</dd></div>
+    <div><dt>Schwierigkeit</dt><dd>{"●".repeat(e.difficulty)}{"○".repeat(5 - e.difficulty)}</dd></div>
+    <div><dt>Richtdauer</dt><dd>{e.durationMin} Min.{e.minDurationMin ? ` (mind. ${e.minDurationMin})` : ""}</dd></div>
+    <div><dt>Tempo</dt><dd>{e.tempoCurrent ?? "–"} / {e.tempoTarget ?? "–"} BPM</dd></div>
+    <div><dt>Geübt</dt><dd>{e.practiceCount}×{e.lastPracticedAt ? `, zuletzt ${fmt(e.lastPracticedAt)}` : ""}</dd></div>
+    {#if e.tags.length}<div><dt>Tags</dt><dd>{e.tags.join(", ")}</dd></div>{/if}
+  </dl>
+  {#if e.instructions}
+    <h2>Übehinweise</h2>
+    <p class="card pre">{e.instructions}</p>
+  {/if}
+
+  <h2>Verlauf</h2>
+  {#if history.value.length}
+    <ul class="hist card">
+      {#each history.value as h (h.session.id)}
+        <li>
+          <span>{fmt(h.session.startedAt)}</span>
+          <span>{h.entry.actualMin} Min.{h.entry.done ? "" : " (nicht fertig)"}</span>
+          <span class="muted">{h.entry.tempo ? `${h.entry.tempo} BPM` : ""}</span>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="muted">Noch nicht geübt.</p>
+  {/if}
+{/if}
+
+<style>
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .star { font-size: 1.5rem; background: transparent; border: none; }
+  .star.on { color: #d9a321; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .chip { border: 2px solid var(--c); border-radius: 999px; padding: .1rem .8rem; }
+  .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; }
+  .btn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: inherit; text-decoration: none; }
+  .viewer { height: min(72vh, 760px); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .pad { padding: 1rem; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem 1.5rem; margin: 0; }
+  .facts div { display: grid; }
+  dt { color: var(--text-muted); font-size: .85rem; }
+  dd { margin: 0; }
+  .pre { white-space: pre-wrap; }
+  .hist { list-style: none; margin: 0; padding: .4rem 1rem; display: grid; }
+  .hist li { display: flex; justify-content: space-between; gap: 1rem; min-height: 40px; align-items: center; }
+</style>

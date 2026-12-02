@@ -5,11 +5,16 @@ function readPath(): string {
   return path.startsWith("/") ? path : `/${path}`;
 }
 
-export const router = $state({ path: readPath() });
+function readQuery(): URLSearchParams {
+  return new URLSearchParams(location.hash.split("?")[1] ?? "");
+}
+
+export const router = $state({ path: readPath(), query: readQuery() });
 
 if (typeof window !== "undefined") {
   window.addEventListener("hashchange", () => {
     router.path = readPath();
+    router.query = readQuery();
   });
 }
 

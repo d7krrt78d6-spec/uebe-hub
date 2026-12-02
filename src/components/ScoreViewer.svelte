@@ -10,7 +10,13 @@
     title = "",
     overlay = false,
     onclose,
-  }: { refs: PageRef[]; start?: number; title?: string; overlay?: boolean; onclose?: () => void } = $props();
+    onmark,
+    markLabel = "+ Übung",
+  }: {
+    refs: PageRef[]; start?: number; title?: string; overlay?: boolean; onclose?: () => void;
+    /** Optional action on the current page, e.g. "create exercise from this page". */
+    onmark?: (index: number) => void; markLabel?: string;
+  } = $props();
 
   // svelte-ignore state_referenced_locally
   let index = $state(Math.min(Math.max(start, 0), Math.max(refs.length - 1, 0)));
@@ -192,6 +198,7 @@
       {#if onclose}<button onclick={onclose} aria-label="Schließen">✕</button>{/if}
       <strong class="title">{title}</strong>
       <span class="muted count">{refs.length ? `${index + 1} / ${refs.length}` : ""}</span>
+      {#if onmark}<button onclick={() => onmark(index)}>{markLabel}</button>{/if}
       <button onclick={() => zoomTo(scale > 1 ? 1 : 2.5)} aria-label="Zoom umschalten">{scale > 1 ? "−" : "+"}</button>
       <button onclick={() => (fullscreen = true)} aria-label="Vollbild">⤢</button>
     </header>
