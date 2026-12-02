@@ -1,0 +1,115 @@
+/* Theme variables. Light is the default; dark follows the system unless the user
+   forces a theme via <html data-theme="light|dark">. The dark block is repeated
+   once for the media query and once for the manual override. */
+:root {
+  color-scheme: light;
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #efede8;
+  --text: #1d1f23;
+  --text-muted: #666b74;
+  --border: #dcd9d1;
+  --accent: #1f3a5f;
+  --accent-text: #ffffff;
+  --danger: #b3261e;
+  --ok: #2e7d4f;
+  --warn-bg: #fff3d6;
+  --warn-text: #5c4300;
+  --radius: 14px;
+  --tap: 44px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --sai-top: env(safe-area-inset-top, 0px);
+  --sai-right: env(safe-area-inset-right, 0px);
+  --sai-bottom: env(safe-area-inset-bottom, 0px);
+  --sai-left: env(safe-area-inset-left, 0px);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #17181b;
+  --surface: #222428;
+  --surface-2: #2b2d32;
+  --text: #e4e3df;
+  --text-muted: #9a9ea6;
+  --border: #383b41;
+  --accent: #8fb1e0;
+  --accent-text: #11161d;
+  --danger: #f2837c;
+  --ok: #6fc28d;
+  --warn-bg: #3d3216;
+  --warn-text: #f0d48a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #17181b;
+    --surface: #222428;
+    --surface-2: #2b2d32;
+    --text: #e4e3df;
+    --text-muted: #9a9ea6;
+    --border: #383b41;
+    --accent: #8fb1e0;
+    --accent-text: #11161d;
+    --danger: #f2837c;
+    --ok: #6fc28d;
+    --warn-bg: #3d3216;
+    --warn-text: #f0d48a;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app { height: 100%; }
+
+h1 { font-size: 1.7rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 1.5rem 0 .6rem; }
+p { margin: .4rem 0; }
+.muted { color: var(--text-muted); }
+
+button, select, input { font: inherit; color: inherit; }
+
+button {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600; }
+button.danger { color: var(--danger); border-color: var(--danger); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+}
+
+.notice {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-radius: 12px;
+  padding: .7rem 1rem;
+  margin: .8rem 0;
+}

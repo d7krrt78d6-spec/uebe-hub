@@ -1,0 +1,23 @@
+node_modules
+dist
+dev-dev-dist
+.DS_Store
+*.log
+*.local
+
+# Never commit sheet music or scans (copyright). App icons live in public/icons.
+*.pdf
+*.heic
+*.heif
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.webp
+*.mxl
+*.musicxml
+*.sib
+*.zip
+!public/icons/**
+.claude/
