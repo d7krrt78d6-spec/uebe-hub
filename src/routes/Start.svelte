@@ -1,14 +1,48 @@
 <script lang="ts">
   import { db } from "../db/db";
-  import { app } from "../lib/app.svelte";
+  import { deleteTemplate, listTemplates, openTemplateAsDraft, saveDraft } from "../db/programs";
+  import type { Category, Exercise, Program } from "../db/types";
+  import { app, updateSettings } from "../lib/app.svelte";
+  import { daysSince } from "../lib/exerciseQuery";
+  import { generateProgram, LENGTHS, type ProgramLength } from "../generator";
   import { live } from "../lib/live.svelte";
+  import { navigate } from "../lib/router.svelte";
 
-  const lengths = [30, 45, 60, 90] as const;
-  const counts = live(async () => ({
-    categories: await db.categories.filter((c) => !c.archived).count(),
-    sources: await db.sources.count(),
-    exercises: await db.exercises.count(),
-  }), { categories: 0, sources: 0, exercises: 0 });
+  const categories = live<Category[]>(() => db.categories.orderBy("order").filter((c) => !c.archived).toArray(), []);
+  const exercises = live<Exercise[]>(() => db.exercises.toArray(), []);
+  const templates = live<Program[]>(() => listTemplates(db), []);
+
+  let focus = $state<string[]>([]);
+  const pauses = $derived(app.settings?.pausesEnabled ?? true);
+  const stale = $derived(
+    exercises.value
+      .filter((e) => e.active)
+      .sort((a, b) => daysSince(b.lastPracticedAt, new Date()) - daysSince(a.lastPracticedAt, new Date()))
+      .slice(0, 5),
+  );
+
+  function toggleFocus(id: string) {
+    focus = focus.includes(id) ? focus.filter((f) => f !== id) : [...focus, id];
+  }
+
+  async function generate(len: ProgramLength) {
+    const program = generateProgram(
+      { lengthMin: len, focusCategoryIds: focus, pausesEnabled: pauses },
+      exercises.value, categories.value, new Date(), (Math.random() * 2 ** 32) >>> 0,
+    );
+    await saveDraft(db, program);
+    navigate("/programm");
+  }
+
+  async function openTemplate(id: string) {
+    if (await openTemplateAsDraft(db, id)) navigate("/programm");
+  }
+
+  async function removeTemplate(p: Program) {
+    if (confirm(`Vorlage „${p.name}“ löschen?`)) await deleteTemplate(db, p.id);
+  }
+
+  const counts = $derived({ exercises: exercises.value.length, active: exercises.value.filter((e) => e.active).length });
 </script>
 
 <h1>Übe-Hub</h1>
@@ -22,25 +56,69 @@
 {/if}
 
 <h2>Programm erstellen</h2>
+{#if exercises.loaded && counts.active === 0}
+  <div class="notice" role="status">
+    Es gibt noch keine aktiven Übungen. Lege zuerst <a href="#/uebungen/neu">Übungen</a> an.
+  </div>
+{/if}
 <div class="lengths">
-  {#each lengths as min (min)}
-    <button class="primary" disabled title="Der Generator folgt in Meilenstein 4">{min} Min.</button>
+  {#each LENGTHS as min (min)}
+    <button class="primary" onclick={() => generate(min)}>{min} Min.</button>
   {/each}
 </div>
-<p class="muted">Der Generator ist noch nicht freigeschaltet.</p>
 
-<h2>Bestand</h2>
-<div class="card stats">
-  <div><strong>{counts.value.categories}</strong><span>Kategorien</span></div>
-  <div><strong>{counts.value.sources}</strong><span>Quellen</span></div>
-  <div><strong>{counts.value.exercises}</strong><span>Übungen</span></div>
+<div class="opts">
+  <label class="pauses">
+    <input type="checkbox" checked={pauses} onchange={(e) => updateSettings({ pausesEnabled: e.currentTarget.checked })} />
+    Pausen einplanen
+  </label>
 </div>
+
+<p class="muted small">Fokus (optional):</p>
+<div class="chips">
+  {#each categories.value as c (c.id)}
+    <button class="chip" class:on={focus.includes(c.id)} style:--c={c.color} aria-pressed={focus.includes(c.id)} onclick={() => toggleFocus(c.id)}>{c.name}</button>
+  {/each}
+</div>
+
+{#if templates.value.length}
+  <h2>Vorlagen</h2>
+  <ul class="tpl">
+    {#each templates.value as t (t.id)}
+      <li class="card row">
+        <button class="open" onclick={() => openTemplate(t.id)}>
+          <strong>{t.name}</strong>
+          <span class="muted">{t.lengthMin} Min. · {t.items.filter((i) => i.type === "exercise").length} Übungen</span>
+        </button>
+        <button class="danger" aria-label={`${t.name} löschen`} onclick={() => removeTemplate(t)}>×</button>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+{#if stale.length}
+  <h2>Lange nicht geübt</h2>
+  <ul class="tpl">
+    {#each stale as e (e.id)}
+      <li><a class="card row" href={`#/uebungen/${e.id}`}>
+        <strong>{e.title}</strong>
+        <span class="muted">{e.lastPracticedAt ? `zuletzt ${new Date(e.lastPracticedAt).toLocaleDateString("de-DE")}` : "noch nie"}</span>
+      </a></li>
+    {/each}
+  </ul>
+{/if}
 
 <style>
   .lengths { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: .8rem; }
   .lengths button { min-height: 72px; font-size: 1.3rem; }
-  .stats { display: flex; gap: 2rem; flex-wrap: wrap; }
-  .stats div { display: flex; flex-direction: column; }
-  .stats strong { font-size: 1.8rem; }
-  .stats span { color: var(--text-muted); font-size: .9rem; }
+  .opts { margin: .8rem 0 .2rem; }
+  .pauses { display: inline-flex; align-items: center; gap: .6rem; min-height: var(--tap); }
+  .pauses input { width: 26px; height: 26px; accent-color: var(--accent); }
+  .small { margin: .4rem 0; font-size: .9rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .chip { border-radius: 999px; border: 2px solid var(--c); background: transparent; }
+  .chip.on { background: color-mix(in srgb, var(--c) 28%, var(--surface)); font-weight: 600; }
+  .tpl { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 56px; text-decoration: none; color: inherit; }
+  .open { flex: 1; display: grid; text-align: left; border: none; background: transparent; padding: 0; }
 </style>

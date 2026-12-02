@@ -157,3 +157,35 @@ describe("crop geometry", () => {
     expect(insideRect(r, { x: 0.4, y: 0.4 })).toBe(true);
   });
 });
+
+import { DRAFT_ID, deleteTemplate, listTemplates, loadDraft, openTemplateAsDraft, saveAsTemplate, saveDraft } from "../src/db/programs";
+import type { Program } from "../src/db/types";
+
+describe("program draft and templates", () => {
+  const prog = (): Program => ({
+    id: uuid(), createdAt: "x", updatedAt: "x", lengthMin: 30, focusCategoryIds: [], saved: false,
+    items: [{ type: "pause", durationMin: 1 }],
+  });
+
+  it("keeps one draft, saves templates as copies, lists them sorted and deletes them", async () => {
+    expect(await loadDraft(db)).toBeUndefined();
+    await saveDraft(db, prog());
+    await saveDraft(db, { ...prog(), lengthMin: 60 });
+    expect(await db.programs.count()).toBe(1);
+    const draft = (await loadDraft(db))!;
+    expect(draft).toMatchObject({ id: DRAFT_ID, lengthMin: 60, saved: false });
+
+    const b = await saveAsTemplate(db, draft, " B-Plan ");
+    await saveAsTemplate(db, draft, "A-Plan");
+    expect((await listTemplates(db)).map((t) => t.name)).toEqual(["A-Plan", "B-Plan"]);
+    expect(b.id).not.toBe(DRAFT_ID);
+
+    await db.programs.update(DRAFT_ID, { lengthMin: 30 });
+    const opened = (await openTemplateAsDraft(db, b.id))!;
+    expect(opened).toMatchObject({ id: DRAFT_ID, lengthMin: 60, saved: false });
+    expect((await db.programs.get(b.id))!.lengthMin).toBe(60);
+
+    await deleteTemplate(db, b.id);
+    expect((await listTemplates(db)).map((t) => t.name)).toEqual(["A-Plan"]);
+  });
+});

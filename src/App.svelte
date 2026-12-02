@@ -7,6 +7,7 @@
   import Quellen from "./routes/Quellen.svelte";
   import Verlauf from "./routes/Verlauf.svelte";
   import Einstellungen from "./routes/Einstellungen.svelte";
+  import Programm from "./routes/Programm.svelte";
 
   const nav = [
     { path: "/", key: "", label: "Start", icon: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10" },
@@ -54,6 +55,8 @@
       <Quellen />
     {:else if current === "verlauf"}
       <Verlauf />
+    {:else if current === "programm"}
+      <Programm />
     {:else if current === "einstellungen"}
       <Einstellungen />
     {:else}

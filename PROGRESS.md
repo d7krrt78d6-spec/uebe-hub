@@ -55,3 +55,22 @@
 **Noch nicht geprüft**
 - Ausschnitt-Editor mit Finger oder Pencil auf dem iPad (getestet mit Maus-Ziehen).
 - Kategorie löschen mit Zielkategorie über die Oberfläche (Logik per Test abgedeckt).
+
+## Meilenstein 4: Generator (fertig)
+
+**Umfang**
+- `src/generator/` als reine Funktionen ohne DB-Zugriff: `budget.ts` (Zeittabelle als Konstante, Pausenzeit verteilt sich bei „Pausen aus“ anteilig auf Technik und Repertoire), `prng.ts` (Seed-PRNG), `pauses.ts` (nach ca. 13 Min. Spielzeit, 1 bis 3 Min., nie am Anfang, am Ende oder im/nach dem Einblasen-Block), `select.ts` (Gewichtung als Liste von Faktorfunktionen: Fokus ×4, Staleness 1 bis 3, Favorit ×1,3; Vielfalt in der Technik; Fokus-Anteil 50 bis 70 % der Technik- und Repertoire-Zeit; Kürzen bis zur Mindestdauer), `index.ts` (`generateProgram`, `rerollProgram` mit Sperren, `swapCandidate`), `edit.ts` (Dauer, Entfernen, Verschieben, Sperren, Einfügen).
+- Invariante: Summe aller Schritte = gewählte Länge, sobald mindestens eine aktive Übung existiert. Phasen ohne Übungen geben ihre Minuten an die anderen ab und erzeugen einen Hinweis („Keine Übungen für Cool-down vorhanden.“). Reichen die Übungen nicht, werden sie verlängert (Hinweis).
+- Ohne aktive Übungen entsteht ein leeres Programm mit Hinweis (die Summe kann dann nicht stimmen).
+- `Program` hat zwei optionale Zusatzfelder: `pausesEnabled` und `warnings`.
+- Startseite: 30/45/60/90 Min., Fokus-Chips, Pausen-Schalter, Vorlagen, „Lange nicht geübt“ (5 Übungen). Das generierte Programm wird als Entwurf (`programs`-Eintrag `current`) gespeichert und überlebt ein Neuladen.
+- Programm-Vorschau (`/programm`): Gesamtzeit live mit Abweichung vom Ziel, Tauschen, Sperren, Dauer ±1, Entfernen, Umsortieren per Ziehen am Griff (Touch, Pencil) oder Pfeiltasten, Übung per Suche hinzufügen, „Neu würfeln“, als Vorlage speichern. Vorlagen öffnen als Kopie.
+- „Starten“ ist noch deaktiviert (Meilenstein 5).
+
+**Prüfungen**
+- `npm run check` 0 Fehler, 56 Tests grün. Generator-Tests: Summe exakt für alle Längen, mit und ohne Pausen, 150 Seeds, auch mit 1 bis 3 Übungen und fehlenden Phasen; Pausenregeln; Fokus-Anteil (mit Fokus > 45 %, ohne < 25 %); Vielfalt; Staleness-Bevorzugung (> 1,4× häufiger); Sperren bleiben beim Neu-Würfeln; Tauschen nur innerhalb der Kategorie und ohne Duplikate.
+- Im Browser: Programm mit Fokus erzeugt, Sperren, Neu würfeln, ±1 Min., Tauschen, Entfernen, Vorlage speichern und öffnen funktionieren.
+- Beim Test gefunden und behoben: Svelte-State-Proxys lassen sich nicht in IndexedDB speichern (DataCloneError). Das Programm liegt deshalb in `$state.raw`. Wer künftig Objekte aus `$state` in Dexie schreibt, muss `$state.snapshot` nutzen.
+
+**Noch nicht geprüft**
+- Ziehen zum Umsortieren mit dem Finger auf dem iPad (Pointer-Events umgesetzt, nur Pfeiltasten getestet).

@@ -78,6 +78,10 @@ export interface Program extends Base {
   focusCategoryIds: string[];
   items: ProgramItem[];
   saved: boolean;
+  /** Whether the generator was asked to plan pauses (needed for re-rolling). */
+  pausesEnabled?: boolean;
+  /** Hints from the generator, e.g. "Keine Übungen für Cool-down vorhanden". */
+  warnings?: string[];
 }
 
 export interface SessionEntry {
