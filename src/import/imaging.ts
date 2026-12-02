@@ -28,6 +28,33 @@ export function canvasToJpeg(c: HTMLCanvasElement, quality = JPEG_QUALITY): Prom
   );
 }
 
+/**
+ * True if the canvas is (nearly) entirely white or transparent. Samples a 64 px downscale.
+ * Used to notice failed renders: iOS returns blank canvases when memory runs out, pdf.js draws nothing
+ * for images it cannot decode.
+ */
+export function isBlankCanvas(c: HTMLCanvasElement): boolean {
+  if (c.width === 0 || c.height === 0) return true;
+  const k = 64 / Math.max(c.width, c.height);
+  const w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k));
+  const probe = makeCanvas(w, h);
+  try {
+    const ctx = probe.getContext("2d", { willReadFrequently: true })!;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(c, 0, 0, w, h);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) return false;
+    }
+    return true;
+  } catch {
+    return false; // cannot tell: do not raise a false alarm
+  } finally {
+    releaseCanvas(probe);
+  }
+}
+
 /** Frees the pixel memory right away (important on iOS, which caps total canvas memory). */
 export function releaseCanvas(c: HTMLCanvasElement): void {
   c.width = 0;
@@ -46,8 +73,9 @@ export async function canvasToRenderedPage(full: HTMLCanvasElement): Promise<Ren
   return { blob, thumb, width, height };
 }
 
-async function decode(blob: Blob): Promise<{ source: CanvasImageSource; w: number; h: number; close: () => void }> {
+async function decode(blob: Blob, forceImg = false): Promise<{ source: CanvasImageSource; w: number; h: number; close: () => void }> {
   try {
+    if (forceImg) throw new Error("use <img>");
     const bmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
     return { source: bmp, w: bmp.width, h: bmp.height, close: () => bmp.close() };
   } catch {
@@ -64,22 +92,33 @@ async function decode(blob: Blob): Promise<{ source: CanvasImageSource; w: numbe
   }
 }
 
-/** Photo/scan -> downscaled JPEG page (also converts HEIC/PNG for portable backups). */
-export async function processImage(file: Blob): Promise<RenderedPage> {
-  const d = await decode(file);
-  try {
-    const { width, height } = fitDims(d.w, d.h, MAX_EDGE);
-    const c = makeCanvas(width, height);
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = "#fff"; // transparency would turn black in JPEG
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(d.source, 0, 0, width, height);
-    const out = await canvasToRenderedPage(c);
-    releaseCanvas(c);
-    return out;
-  } finally {
-    d.close();
-  }
+/**
+ * Photo/scan -> downscaled JPEG page (also converts HEIC/PNG for portable backups).
+ * `blank` is set if even the fallback decoding (via <img>, smaller canvas) came out white.
+ */
+export async function processImage(file: Blob): Promise<RenderedPage & { blank: boolean }> {
+  const attempt = async (forceImg: boolean, edge: number) => {
+    const d = await decode(file, forceImg);
+    try {
+      const { width, height } = fitDims(d.w, d.h, edge);
+      const c = makeCanvas(width, height);
+      try {
+        const ctx = c.getContext("2d")!;
+        ctx.fillStyle = "#fff"; // transparency would turn black in JPEG
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(d.source, 0, 0, width, height);
+        const blank = isBlankCanvas(c);
+        return { ...(await canvasToRenderedPage(c)), blank };
+      } finally {
+        releaseCanvas(c);
+      }
+    } finally {
+      d.close();
+    }
+  };
+  let r = await attempt(false, MAX_EDGE);
+  if (r.blank) r = await attempt(true, 1600);
+  return r;
 }
 
 /** Rotates a page image by 90° steps (+1 = clockwise, -1 = counter-clockwise). */

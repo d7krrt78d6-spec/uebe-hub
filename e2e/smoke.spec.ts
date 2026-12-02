@@ -45,8 +45,30 @@ test("start, import, generate, practice, history, backup roundtrip", async ({ pa
   await page.locator('input[type="file"]').setInputFiles({ name: "buch.pdf", mimeType: "application/pdf", buffer: Buffer.from(makeTestPdf(4)) });
   await page.getByRole("button", { name: "Importieren", exact: true }).click();
   await expect(page.getByText("4 Seiten importiert")).toBeVisible();
+  await expect(page.getByText("Bitte prüfen")).toHaveCount(0); // no page flagged as empty
   await page.getByRole("button", { name: "Seiten ansehen und bearbeiten" }).click();
   await expect(page.getByText("Buch · 4 Seiten")).toBeVisible();
+
+  // regression: imported pages must contain ink, not be blank (JBIG2/JPX/font assets must be reachable)
+  const inked = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((r) => { const q = indexedDB.open("uebe-hub"); q.onsuccess = () => r(q.result); });
+    const images: { blob: Blob }[] = await new Promise((r) => { const q = db.transaction("pageImages").objectStore("pageImages").getAll(); q.onsuccess = () => r(q.result); });
+    const out: boolean[] = [];
+    for (const { blob } of images) {
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+      const ctx = c.getContext("2d")!; ctx.drawImage(bmp, 0, 0, 64, 64);
+      const d = ctx.getImageData(0, 0, 64, 64).data;
+      out.push(Array.from({ length: d.length / 4 }, (_, i) => d[i * 4]).some((v) => v < 200));
+    }
+    return out;
+  });
+  expect(inked).toHaveLength(4);
+  expect(inked.every(Boolean)).toBe(true);
+  for (const f of ["wasm/jbig2.wasm", "wasm/openjpeg.wasm", "standard_fonts/FoxitSerif.pfb"]) {
+    const res = await page.request.get(`/pdfjs/${f}`);
+    expect(res.status(), f).toBe(200);
+  }
   await page.getByRole("button", { name: "Durchblättern" }).click();
   await expect(page.getByText("1 / 4")).toBeVisible();
   await page.keyboard.press("ArrowRight");

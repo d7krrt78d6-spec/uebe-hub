@@ -23,3 +23,6 @@ dev-dev-dist
 .claude/
 test-results
 playwright-report
+
+# copied from node_modules by scripts/copy-pdfjs-assets.mjs
+public/pdfjs

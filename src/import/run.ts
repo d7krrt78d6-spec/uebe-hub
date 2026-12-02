@@ -22,6 +22,8 @@ export interface FileResult {
 
 export interface ImportResult {
   added: number;
+  /** Pages that look empty or could not be rendered (the page is stored anyway). */
+  warnings: { file: string; message: string }[];
   /** One entry per file, in the (natural) import order. */
   files: FileResult[];
   errors: { file: string; message: string }[];
@@ -42,7 +44,7 @@ export async function importFiles(
   signal?: AbortSignal,
 ): Promise<ImportResult> {
   const files = sortFilesNaturally(input);
-  const result: ImportResult = { added: 0, files: [], errors: [], cancelled: false };
+  const result: ImportResult = { added: 0, warnings: [], files: [], errors: [], cancelled: false };
   try {
     for (const [i, file] of files.entries()) {
       if (signal?.aborted) break;
@@ -55,11 +57,15 @@ export async function importFiles(
           for await (const p of renderPdfPages(file, signal)) {
             fileResult.pageIds.push((await appendPage(db, sourceId, { ...p, originFile: file.name })).id);
             result.added++;
+            if (p.failed) result.warnings.push({ file: file.name, message: `Seite ${p.pageNumber} konnte nicht dargestellt werden (${p.failed}).` });
+            else if (p.suspectBlank) result.warnings.push({ file: file.name, message: `Seite ${p.pageNumber} sieht leer aus.` });
             onProgress({ ...base, page: p.pageNumber, pageTotal: p.total, added: result.added });
           }
         } else if (isImage(file)) {
-          fileResult.pageIds.push((await appendPage(db, sourceId, { ...(await processImage(file)), originFile: file.name })).id);
+          const img = await processImage(file);
+          fileResult.pageIds.push((await appendPage(db, sourceId, { ...img, originFile: file.name })).id);
           result.added++;
+          if (img.blank) result.warnings.push({ file: file.name, message: "Das Bild sieht leer aus." });
           onProgress({ ...base, added: result.added });
         } else {
           result.errors.push({ file: file.name, message: "Dateityp wird nicht unterstützt." });

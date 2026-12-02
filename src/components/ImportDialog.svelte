@@ -92,7 +92,7 @@
         );
       }
     } catch (e) {
-      result = { added: 0, files: [], errors: [{ file: "", message: e instanceof Error ? e.message : String(e) }], cancelled: false };
+      result = { added: 0, warnings: [], files: [], errors: [{ file: "", message: e instanceof Error ? e.message : String(e) }], cancelled: false };
     } finally {
       running = false;
     }
@@ -118,6 +118,14 @@
       <p>
         <strong>{result.added} {result.added === 1 ? "Seite" : "Seiten"}</strong> importiert{result.cancelled ? " (abgebrochen)" : ""}{exercisesCreated ? `, ${exercisesCreated} ${exercisesCreated === 1 ? "Übung" : "Übungen"} angelegt` : ""}.
       </p>
+      {#if result.warnings.length}
+        <div class="notice" role="status">
+          <strong>Bitte prüfen:</strong>
+          <ul>{#each result.warnings.slice(0, 12) as w}<li>{w.file}: {w.message}</li>{/each}</ul>
+          {#if result.warnings.length > 12}<p>… und {result.warnings.length - 12} weitere.</p>{/if}
+          <p class="small">Leere Seiten können echt leer sein. Sonst die Seite in der Quelle löschen und die Datei erneut importieren.</p>
+        </div>
+      {/if}
       {#if result.errors.length}
         <div class="notice" role="alert">
           <strong>Probleme:</strong>

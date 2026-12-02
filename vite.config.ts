@@ -35,7 +35,10 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2,wasm,mjs}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2,wasm,mjs}", "pdfjs/standard_fonts/*", "pdfjs/iccs/*"],
+        // CJK character maps are big and rarely needed: cache them on first use instead
+        globIgnores: ["pdfjs/cmaps/**"],
+        runtimeCaching: [{ urlPattern: /\/pdfjs\/cmaps\//, handler: "CacheFirst", options: { cacheName: "pdfjs-cmaps" } }],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
