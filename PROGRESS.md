@@ -74,3 +74,23 @@
 
 **Noch nicht geprüft**
 - Ziehen zum Umsortieren mit dem Finger auf dem iPad (Pointer-Events umgesetzt, nur Pfeiltasten getestet).
+
+## Meilenstein 5: Übe-Modus (fertig)
+
+**Umfang**
+- `src/practice/engine.ts`: reiner, zeitstempelbasierter Zustandsautomat (Timer, Pause/Weiter, +1 Min., Fertig/Überspringen, Übergang zwischen Übungen, Abbruch, Wiederherstellen, Zusammenfassung, Session-Aufbau). Nichts zählt Ticks, alles wird aus `now` berechnet, daher stimmt der Timer nach Hintergrund oder Bildschirmsperre.
+- Datenbank-Schema **v2** (neue Tabelle `practice`, ein Datensatz für die laufende Einheit; Migration von v1 getestet). Der Zustand wird bei jeder Änderung und alle 10 Sekunden als Herzschlag gespeichert.
+- Ansicht `/ueben`: iPad quer Noten ca. 70 % und Panel rechts, Hochformat und iPhone Noten oben und einklappbares Panel unten. Panel mit Titel, Quelle und Seite, Tempo, Übehinweisen, Timer, Schrittbalken, Gesamtfortschritt („23 / 60 Min.“), Pause/Weiter, Fertig, Überspringen, +1 Min., optionalem Tempo (±4) und Notiz, kommenden Schritten. Pausen-Schritte zeigen einen großen Countdown statt Noten. Leertaste = Pause/Weiter, Pfeiltasten blättern (ScoreViewer).
+- Am Schrittende Signalton (Web Audio) und Vibration, falls aktiviert und verfügbar. Kein automatischer Wechsel, der Timer läuft ins Minus. Übergangs-Countdown zwischen zwei Übungen (Einstellung „Übergang“), mit „Jetzt starten“.
+- Wake Lock solange der Übe-Modus offen ist (wird bei Rückkehr in den Vordergrund neu angefordert).
+- Fortsetzen: Nach Neuladen oder App-Neustart bleibt der Timer pausiert (Zeit bis zum letzten Herzschlag zählt), Hinweis auf der Startseite („Fortsetzen“ oder „Verwerfen“).
+- Abbruch: „Beenden“ fragt, ob der Stand gespeichert werden soll. Zusammenfassung mit Bewertung und Notiz, dann `Session` speichern, `lastPracticedAt` und `practiceCount` der erledigten Übungen aktualisieren. Wurde ein Tempo eingetragen, wird `tempoCurrent` der Übung entsprechend gesetzt.
+- Einzel-Übe-Modus über „Jetzt üben“ in der Übungsdetailansicht: eine Übung mit Stoppuhr.
+
+**Prüfungen**
+- `npm run check` 0 Fehler, 77 Tests grün (Timer nach Sperre, Pause, +1 Min. und Alarm, Übergänge, Wiederherstellen, Session-Aufbau, Speichern mit Aktualisierung der Übungen, Migration v1 zu v2).
+- Im Browser: Programm gestartet, Neuladen mit Fortsetzen (7 Min. nachgezählt, −2:00 Überzeit, +1 Min.), Übergang, Tempo, Pause, Durchlauf bis zur Zusammenfassung, Speichern (Session, `practiceCount`, Tempo aktualisiert), Beenden-Dialog, Einzelmodus mit Ausschnitt, Querformat.
+
+**Noch nicht geprüft**
+- Echte Bildschirmsperre und Wake Lock auf dem iPad, Signalton und Vibration (iOS hat keine Vibration im Browser), App-Neustart als installierte PWA.
+- Der Verlauf-Bildschirm zeigt Einheiten erst in Meilenstein 6.

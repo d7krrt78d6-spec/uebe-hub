@@ -9,6 +9,7 @@
   import { PHASE_LABEL } from "../generator/budget";
   import { changeDuration, insertExercise, moveItem, removeItem, toggleLock, totalMinutes, replaceExercise } from "../generator/edit";
   import { rerollProgram, swapCandidate } from "../generator";
+  import { startProgram } from "../practice/start";
 
   const categories = live<Category[]>(() => db.categories.toArray(), []);
   const exercises = live<Exercise[]>(() => db.exercises.toArray(), []);
@@ -68,6 +69,10 @@
     naming = false;
     notify(`Als Vorlage „${name.trim()}“ gespeichert.`);
     name = "";
+  }
+
+  async function start() {
+    if (program && (await startProgram(program, app.settings?.transitionSec ?? 10))) navigate("/ueben");
   }
 
   function notify(msg: string) {
@@ -146,7 +151,7 @@
     <button onclick={reroll}>Neu würfeln</button>
     <button onclick={() => (adding = true)}>+ Übung</button>
     <button onclick={() => (naming = !naming)}>Als Vorlage speichern</button>
-    <button class="primary" disabled title="Der Übe-Modus folgt in Meilenstein 5">Starten</button>
+    <button class="primary" disabled={!inProgram.size} onclick={start}>Starten</button>
   </div>
   {#if naming}
     <form class="card nameform" onsubmit={(e) => { e.preventDefault(); void saveTemplate(); }}>

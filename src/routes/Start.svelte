@@ -1,6 +1,8 @@
 <script lang="ts">
   import { db } from "../db/db";
   import { deleteTemplate, listTemplates, openTemplateAsDraft, saveDraft } from "../db/programs";
+  import { clearPractice } from "../db/practice";
+  import type { PracticeState } from "../practice/engine";
   import type { Category, Exercise, Program } from "../db/types";
   import { app, updateSettings } from "../lib/app.svelte";
   import { daysSince } from "../lib/exerciseQuery";
@@ -11,6 +13,12 @@
   const categories = live<Category[]>(() => db.categories.orderBy("order").filter((c) => !c.archived).toArray(), []);
   const exercises = live<Exercise[]>(() => db.exercises.toArray(), []);
   const templates = live<Program[]>(() => listTemplates(db), []);
+
+  const open = live<PracticeState | undefined>(async () => (await db.practice.get("active"))?.state, undefined);
+
+  async function discardOpen() {
+    if (confirm("Die offene Einheit verwerfen?")) await clearPractice(db);
+  }
 
   let focus = $state<string[]>([]);
   const pauses = $derived(app.settings?.pausesEnabled ?? true);
@@ -52,6 +60,20 @@
   <div class="notice" role="status">
     Dauerhafter Speicher ist nicht aktiv. Safari könnte Daten bei längerer Inaktivität löschen.
     Mehr dazu unter <a href="#/einstellungen">Einstellungen</a>.
+  </div>
+{/if}
+
+{#if open.value}
+  <div class="notice resume" role="status">
+    <span>
+      {open.value.finished
+        ? "Eine beendete Einheit wartet noch auf das Speichern."
+        : `Eine Einheit ist noch offen (${open.value.mode === "single" ? "Einzelübung" : `Schritt ${open.value.index + 1} von ${open.value.steps.length}`}).`}
+    </span>
+    <span class="rbtns">
+      <a class="btn primary" href="#/ueben">{open.value.finished ? "Ansehen" : "Fortsetzen"}</a>
+      <button onclick={discardOpen}>Verwerfen</button>
+    </span>
   </div>
 {/if}
 
@@ -109,6 +131,10 @@
 {/if}
 
 <style>
+  .resume { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .rbtns { display: flex; gap: .6rem; }
+  .btn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border-radius: 12px; text-decoration: none; border: 1px solid var(--border); background: var(--surface); color: inherit; }
+  .btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600; }
   .lengths { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: .8rem; }
   .lengths button { min-height: 72px; font-size: 1.3rem; }
   .opts { margin: .8rem 0 .2rem; }

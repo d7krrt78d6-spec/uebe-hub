@@ -1,4 +1,5 @@
 import Dexie, { type Table } from "dexie";
+import type { PracticeRecord } from "./practice";
 import type { Category, Exercise, Page, PageImage, PageThumb, Program, Session, Settings, Source } from "./types";
 
 /**
@@ -6,7 +7,7 @@ import type { Category, Exercise, Page, PageImage, PageThumb, Program, Session, 
  * (never edit an old one) plus an optional `.upgrade()` for data migration.
  * Keep SCHEMA_VERSION in sync; the backup format (milestone 7) records it.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export class UebeHubDB extends Dexie {
   categories!: Table<Category, string>;
@@ -18,10 +19,11 @@ export class UebeHubDB extends Dexie {
   programs!: Table<Program, string>;
   sessions!: Table<Session, string>;
   settings!: Table<Settings, string>;
+  practice!: Table<PracticeRecord, string>;
 
   constructor(name = "uebe-hub") {
     super(name);
-    this.version(SCHEMA_VERSION).stores({
+    this.version(1).stores({
       categories: "id, order, phase, archived",
       sources: "id, kind",
       pages: "id, sourceId, [sourceId+index]",
@@ -32,6 +34,8 @@ export class UebeHubDB extends Dexie {
       sessions: "id, startedAt",
       settings: "id",
     });
+    // v2: the running practice session (one record) so it survives reloads and app restarts.
+    this.version(2).stores({ practice: "id" });
   }
 }
 

@@ -5,6 +5,7 @@
   import ScoreViewer from "../components/ScoreViewer.svelte";
   import { live } from "../lib/live.svelte";
   import { navigate } from "../lib/router.svelte";
+  import { startSingle } from "../practice/start";
 
   let { id }: { id: string } = $props();
 
@@ -25,6 +26,10 @@
   const e = $derived(exercise.value);
   const cats = $derived(e ? e.categoryIds.map((cid) => categories.value.find((c) => c.id === cid)).filter((c): c is Category => !!c) : []);
   const source = $derived(e?.sourceId ? sources.value.find((s) => s.id === e.sourceId) : undefined);
+
+  async function practiceNow() {
+    if (e && (await startSingle(e))) navigate("/ueben");
+  }
 
   async function remove() {
     if (!e || !confirm(`„${e.title}“ löschen? Der Verlauf bleibt erhalten.`)) return;
@@ -51,7 +56,7 @@
   </div>
 
   <div class="actions">
-    <button class="primary" disabled title="Der Übe-Modus folgt in Meilenstein 5">Jetzt üben</button>
+    <button class="primary" onclick={practiceNow}>Jetzt üben</button>
     <button disabled title="Programme folgen in Meilenstein 4">Zum Programm hinzufügen</button>
     <a class="btn" href={`#/uebungen/${id}/bearbeiten`}>Bearbeiten</a>
     <button onclick={() => setFlag(db, id, "active", !e.active)}>{e.active ? "Deaktivieren" : "Aktivieren"}</button>
