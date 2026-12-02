@@ -1,7 +1,9 @@
 <script lang="ts">
   import { db } from "../db/db";
   import { createSource } from "../db/pages";
-  import type { Source } from "../db/types";
+  import { createExercisesFromImport } from "../db/exercises";
+  import type { Category, Source } from "../db/types";
+  import { planExercises } from "../import/filename";
   import { importFiles, isImage, isPdf, type ImportProgress, type ImportResult } from "../import/run";
   import { sortFilesNaturally } from "../import/natsort";
   import { live } from "../lib/live.svelte";
@@ -14,6 +16,7 @@
 
   const NEW = "__new__";
   const sources = live<Source[]>(() => db.sources.toArray(), []);
+  const categories = live<Category[]>(() => db.categories.orderBy("order").filter((c) => !c.archived).toArray(), []);
 
   // svelte-ignore state_referenced_locally
   let target = $state(sourceId ?? NEW);
@@ -25,6 +28,33 @@
   let progress = $state<ImportProgress>();
   let result = $state<ImportResult>();
   let doneSourceId = $state<string>();
+  let exercisesCreated = $state(0);
+
+  // Batch import of own exercises: one exercise per file, planned from "Kategorie - Titel.pdf"
+  interface Row { fileName: string; title: string; categoryId: string; include: boolean }
+  let makeExercises = $state(true);
+  let rows = $state<Row[]>([]);
+  const targetKind = $derived(target === NEW ? newKind : sources.value.find((s) => s.id === target)?.kind);
+  const batch = $derived(targetKind === "own" && makeExercises && files.length > 0);
+  const ready = $derived(rows.filter((r) => r.include && r.categoryId && r.title.trim()));
+
+  function rebuildRows() {
+    const old = new Map(rows.map((r) => [r.fileName, r]));
+    rows = planExercises(files, categories.value).map((p) => {
+      const prev = old.get(p.fileName);
+      return prev ?? { fileName: p.fileName, title: p.title, categoryId: p.categoryId ?? "", include: !!p.categoryId };
+    });
+  }
+  // Category names arrive asynchronously; fill in categories that could not be matched before.
+  $effect(() => {
+    if (categories.value.length && files.length) {
+      const fresh = planExercises(files, categories.value);
+      rows = rows.map((r) => {
+        const f = fresh.find((x) => x.fileName === r.fileName);
+        return !r.categoryId && f?.categoryId ? { ...r, categoryId: f.categoryId, title: f.title, include: true } : r;
+      });
+    }
+  });
   let abort: AbortController | undefined;
 
   const sorted = $derived(sortFilesNaturally(files));
@@ -34,6 +64,7 @@
     if (!list) return;
     const ok = [...list].filter((f) => isPdf(f) || isImage(f));
     files = [...files, ...ok];
+    rebuildRows();
   }
 
   function drop(e: DragEvent) {
@@ -52,8 +83,16 @@
       }
       doneSourceId = id;
       result = await importFiles(id, files, (p) => (progress = p), abort.signal);
+      if (batch && !result.cancelled) {
+        // result.files has the same (natural) order as the rows
+        const byName = new Map(result.files.map((f) => [f.name, f.pageIds]));
+        exercisesCreated = await createExercisesFromImport(
+          db, id,
+          ready.map((r) => ({ title: r.title, categoryId: r.categoryId, pageIds: byName.get(r.fileName) ?? [] })),
+        );
+      }
     } catch (e) {
-      result = { added: 0, errors: [{ file: "", message: e instanceof Error ? e.message : String(e) }], cancelled: false };
+      result = { added: 0, files: [], errors: [{ file: "", message: e instanceof Error ? e.message : String(e) }], cancelled: false };
     } finally {
       running = false;
     }
@@ -77,7 +116,7 @@
 
     {#if result}
       <p>
-        <strong>{result.added} {result.added === 1 ? "Seite" : "Seiten"}</strong> importiert{result.cancelled ? " (abgebrochen)" : ""}.
+        <strong>{result.added} {result.added === 1 ? "Seite" : "Seiten"}</strong> importiert{result.cancelled ? " (abgebrochen)" : ""}{exercisesCreated ? `, ${exercisesCreated} ${exercisesCreated === 1 ? "Übung" : "Übungen"} angelegt` : ""}.
       </p>
       {#if result.errors.length}
         <div class="notice" role="alert">
@@ -130,7 +169,30 @@
 
       {#if files.length}
         <p class="muted">{files.length} {files.length === 1 ? "Datei" : "Dateien"}, in dieser Reihenfolge (nach Dateiname):</p>
-        <ol class="files">{#each sorted as f}<li>{f.name}</li>{/each}</ol>
+        {#if !batch}<ol class="files">{#each sorted as f}<li>{f.name}</li>{/each}</ol>{/if}
+      {/if}
+
+      {#if targetKind === "own" && files.length}
+        <label class="check"><input type="checkbox" bind:checked={makeExercises} /> Pro Datei automatisch eine Übung anlegen</label>
+        {#if batch}
+          <p class="muted small">Dateien heißen idealerweise „Kategorie - Titel.pdf“. Prüfe die Vorschau, bevor du importierst.</p>
+          <ul class="plan">
+            {#each rows as r (r.fileName)}
+              <li class:off={!r.include}>
+                <label class="inc"><input type="checkbox" bind:checked={r.include} disabled={!r.categoryId} aria-label={`${r.fileName} als Übung anlegen`} /></label>
+                <div class="cols">
+                  <span class="fn muted">{r.fileName}</span>
+                  <input class="title" bind:value={r.title} aria-label="Titel" />
+                  <select bind:value={r.categoryId} aria-label="Kategorie" onchange={() => { if (r.categoryId) r.include = true; else r.include = false; }}>
+                    <option value="">– Kategorie wählen –</option>
+                    {#each categories.value as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+                  </select>
+                </div>
+              </li>
+            {/each}
+          </ul>
+          <p class="muted small">{ready.length} von {rows.length} Dateien werden zu Übungen. Dateien ohne Kategorie werden nur als Seiten importiert.</p>
+        {/if}
       {/if}
 
       <div class="actions">
@@ -156,6 +218,15 @@
   .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .btn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); cursor: pointer; }
   .pick:focus-within .btn { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .check { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); }
+  .check input { width: 24px; height: 24px; accent-color: var(--accent); }
+  .small { font-size: .85rem; margin: .3rem 0; }
+  .plan { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .5rem; max-height: 280px; overflow-y: auto; }
+  .plan li { display: flex; gap: .6rem; align-items: flex-start; padding: .5rem; border: 1px solid var(--border); border-radius: 10px; }
+  .plan li.off { opacity: .6; }
+  .inc input { width: 24px; height: 24px; margin-top: .5rem; accent-color: var(--accent); }
+  .cols { flex: 1; display: grid; gap: .3rem; min-width: 0; }
+  .fn { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .files { max-height: 160px; overflow-y: auto; margin: .3rem 0; padding-left: 1.4rem; font-size: .9rem; }
   progress { width: 100%; height: 14px; }
   .actions { display: flex; justify-content: flex-end; gap: .7rem; margin-top: 1rem; flex-wrap: wrap; }

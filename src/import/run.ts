@@ -14,8 +14,16 @@ export interface ImportProgress {
   added: number;
 }
 
+export interface FileResult {
+  name: string;
+  /** Pages created from this file, in order (empty if the file failed). */
+  pageIds: string[];
+}
+
 export interface ImportResult {
   added: number;
+  /** One entry per file, in the (natural) import order. */
+  files: FileResult[];
   errors: { file: string; message: string }[];
   cancelled: boolean;
 }
@@ -34,21 +42,23 @@ export async function importFiles(
   signal?: AbortSignal,
 ): Promise<ImportResult> {
   const files = sortFilesNaturally(input);
-  const result: ImportResult = { added: 0, errors: [], cancelled: false };
+  const result: ImportResult = { added: 0, files: [], errors: [], cancelled: false };
   try {
     for (const [i, file] of files.entries()) {
       if (signal?.aborted) break;
+      const fileResult: FileResult = { name: file.name, pageIds: [] };
+      result.files.push(fileResult);
       const base = { fileIndex: i + 1, fileCount: files.length, fileName: file.name };
       onProgress({ ...base, added: result.added });
       try {
         if (isPdf(file)) {
           for await (const p of renderPdfPages(file, signal)) {
-            await appendPage(db, sourceId, { ...p, originFile: file.name });
+            fileResult.pageIds.push((await appendPage(db, sourceId, { ...p, originFile: file.name })).id);
             result.added++;
             onProgress({ ...base, page: p.pageNumber, pageTotal: p.total, added: result.added });
           }
         } else if (isImage(file)) {
-          await appendPage(db, sourceId, { ...(await processImage(file)), originFile: file.name });
+          fileResult.pageIds.push((await appendPage(db, sourceId, { ...(await processImage(file)), originFile: file.name })).id);
           result.added++;
           onProgress({ ...base, added: result.added });
         } else {

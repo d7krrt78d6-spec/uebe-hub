@@ -123,3 +123,31 @@
 
 **Noch nicht geprüft**
 - Teilen und Speichern in der Dateien-App auf dem iPad, sehr große Backups (mehrere hundert MB) auf dem iPad mit begrenztem Arbeitsspeicher (JSZip hält das Archiv im Speicher).
+
+## Meilenstein 8: Feinschliff (fertig)
+
+**Umfang**
+- **Stapel-Import eigener Übungen:** Beim Import in eine Quelle vom Typ „Eigene Übungen“ legt die App pro Datei eine Übung an. `Kategorie - Titel.pdf` (oder `.png`) füllt Titel und Kategorie vor (Groß/Kleinschreibung, Umlaute und Satzzeichen werden großzügig verglichen, Gedankenstrich geht auch). Vorschau vor dem Anlegen, Titel und Kategorie sind änderbar, Dateien ohne passende Kategorie werden nur als Seiten importiert. Eine mehrseitige PDF wird eine Übung mit allen Seiten (`src/import/filename.ts`, `createExercisesFromImport`).
+- **iPhone:** Alle Ansichten bei 375 px geprüft. Behoben: Filterleiste der Übungsliste lief über, Listeneinträge werden schmal umbrochen, kürzere Filterbeschriftungen.
+- **Smoke-Test (Playwright, `npm run e2e`):** Läuft gegen den Produktions-Build. Ablauf: Kategorien, PDF-Import und Durchblättern, Stapel-Import, Programm erzeugen (Summe exakt 30 Min.), Übe-Modus mit Pause und allen Schritten, Speichern, Verlauf, Backup exportieren, Daten zurücksetzen, Backup importieren. Zweiter Test: Start im **Flugmodus** nach dem ersten Besuch (Service Worker, Neuladen ohne Netz, Navigation).
+- **Deploy:** Workflow prüft, testet (inkl. E2E) und veröffentlicht auf GitHub Pages. Build mit Basispfad `/uebe-hub/` geprüft (Manifest, Scope, Assets, Precache). README komplett überarbeitet. Version 1.0.0.
+
+**Prüfungen**
+- `npm run check` 0 Fehler, 103 Unit-Tests und 2 E2E-Tests grün, Build ok.
+
+## Abnahmekriterien (SPEC §16)
+
+| Kriterium | Stand |
+|---|---|
+| Installierbar über HTTPS, Start im Flugmodus | Flugmodus-Start per E2E-Test belegt. Installation als PWA auf dem iPad **noch zu prüfen** (braucht HTTPS-Deploy). |
+| PDF mit 200+ Seiten ohne Einfrieren | Erfüllt: 231 Seiten in 18 s, größte Frame-Lücke 34 ms. |
+| Einzelne Fotos (JPG/HEIC) in „Lose Blätter“ | JPG und PNG geprüft. **HEIC noch auf dem iPad prüfen.** |
+| Ausschnitt-Verweis, im Übe-Modus nur der Ausschnitt | Erfüllt (Browser). Zeichnen mit Pencil **noch auf dem iPad prüfen**. |
+| Generator: Summe exakt, viele Seeds, wenige Übungen | Erfüllt (Unit-Tests). |
+| Fokus stärker vertreten, Mischung, Staleness (statistisch) | Erfüllt (Unit-Tests). |
+| Gesperrte Schritte bleiben beim Neu-Würfeln | Erfüllt (Unit-Test, Browser). |
+| Timer nach 5 Min. Sperre, Fortsetzen nach App-Abbruch | Zeitstempel-Logik und Wiederherstellen per Unit-Test und Browser belegt. **Echte Bildschirmsperre auf dem iPad noch prüfen.** |
+| Nach der Einheit `lastPracticedAt` und Verlauf | Erfüllt (Test, Browser, E2E). |
+| Backup → Zurücksetzen → Import identisch inkl. Bilder | Erfüllt (Roundtrip-Test, Browser, E2E). |
+| Hell/Dunkel nach System, manuell umschaltbar | Erfüllt (System-Dunkelmodus gesehen, Umschalter vorhanden). |
+| iPhone: alles erreichbar und bedienbar | Alle Ansichten bei 375 px geprüft, ohne seitliches Überlaufen. Feinpolitur bewusst nicht Teil von v1. |

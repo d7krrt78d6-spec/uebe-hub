@@ -64,3 +64,22 @@ export async function deleteExercise(db: UebeHubDB, id: string): Promise<void> {
 export async function setFlag(db: UebeHubDB, id: string, flag: "favorite" | "active", value: boolean) {
   await db.exercises.update(id, flag === "favorite" ? { favorite: value, updatedAt: nowIso() } : { active: value, updatedAt: nowIso() });
 }
+
+export interface ImportedExercise {
+  title: string;
+  categoryId: string;
+  pageIds: string[];
+}
+
+/** Batch import of own exercises: one exercise per imported file, pointing at all of that file's pages. */
+export async function createExercisesFromImport(db: UebeHubDB, sourceId: string, items: readonly ImportedExercise[]): Promise<number> {
+  let n = 0;
+  for (const it of items) {
+    if (!it.title.trim() || !it.pageIds.length) continue;
+    await createExercise(db, {
+      ...emptyDraft(), title: it.title, categoryIds: [it.categoryId], sourceId, pageRefs: it.pageIds.map((pageId) => ({ pageId })),
+    });
+    n++;
+  }
+  return n;
+}

@@ -91,14 +91,14 @@
       {#each sources.value as s (s.id)}<option value={s.id}>{s.title}</option>{/each}
     </select>
     <select aria-label="Schwierigkeit" value={exFilters.f.difficulty} onchange={(e) => (exFilters.f.difficulty = Number(e.currentTarget.value))}>
-      <option value={0}>Jede Schwierigkeit</option>
-      {#each [1, 2, 3, 4, 5] as n (n)}<option value={n}>Schwierigkeit {n}</option>{/each}
+      <option value={0}>Alle Stufen</option>
+      {#each [1, 2, 3, 4, 5] as n (n)}<option value={n}>Stufe {n}</option>{/each}
     </select>
     <select aria-label="Aktiv" bind:value={exFilters.f.activeState}>
-      <option value="all">Aktiv und inaktiv</option><option value="active">Nur aktive</option><option value="inactive">Nur inaktive</option>
+      <option value="all">Alle Status</option><option value="active">Nur aktive</option><option value="inactive">Nur inaktive</option>
     </select>
     <select aria-label="Sortierung" bind:value={exFilters.sort}>
-      {#each sorts as [k, label] (k)}<option value={k}>Sortiert nach: {label}</option>{/each}
+      {#each sorts as [k, label] (k)}<option value={k}>↕ {label}</option>{/each}
     </select>
   </div>
   <div class="row">
@@ -149,9 +149,10 @@
   .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); flex: none; }
   .name { flex: 1; }
   .n { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-  .filters { display: grid; gap: .6rem; }
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
+  .filters input[type="search"] { width: 100%; }
   .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
-  .row select { flex: 1; min-width: 150px; }
+  .row select { flex: 1 1 140px; min-width: 0; }
   input, select { min-height: var(--tap); padding: 0 .7rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
   .toggle.on { background: var(--accent); color: var(--accent-text); border-color: transparent; }
   .count { margin-left: auto; }
@@ -162,4 +163,9 @@
   .info .muted { font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { display: flex; gap: .8rem; font-size: .85rem; white-space: nowrap; align-items: center; }
   .fav { color: #d9a321; }
+  @media (max-width: 520px) {
+    .item { flex-wrap: wrap; }
+    .info { flex-basis: calc(100% - 40px); }
+    .meta { flex-basis: 100%; padding-left: 28px; }
+  }
 </style>
