@@ -50,7 +50,8 @@
     if (!ready) return;
     try {
       const file = new File([ready.blob], ready.fileName, { type: "application/zip" });
-      await navigator.share({ files: [file], title: "Übe-Hub Backup" });
+      // files only: with text or title iOS adds an extra text file
+      await navigator.share({ files: [file] });
       await markBackedUp();
       exportNote = "Backup geteilt.";
     } catch (e) {
