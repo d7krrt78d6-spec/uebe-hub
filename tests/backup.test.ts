@@ -47,7 +47,10 @@ async function fill(pageCount = 5, size = 300) {
     ...emptyDraft(), title: "Studie ä/ö", categoryIds: [cat.id], sourceId: src.id, tags: ["x"], instructions: "pp",
     pageRefs: [{ pageId: pages[Math.min(1, pageCount - 1)].id, crop: { x: 0.1, y: 0.2, w: 0.5, h: 0.3 } }, { pageId: pages[Math.min(3, pageCount - 1)].id }], tempoTarget: 120,
   });
-  await db.exercises.update(ex.id, { practiceCount: 4, lastPracticedAt: "2026-11-30T10:00:00.000Z" });
+  await db.exercises.update(ex.id, {
+    practiceCount: 4, lastPracticedAt: "2026-11-30T10:00:00.000Z",
+    metronome: { bpm: 96, beatsPerBar: 7, beatUnit: 8, tempoUnit: "eighth", grouping: [2, 2, 3], subdivision: "8", accents: [2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1], sound: "wood", silentBars: { mode: "fixed", play: 2, mute: 2 }, ladder: { from: 80, to: 100, step: 4, every: { unit: "bars", value: 4 }, atTarget: "hold", pendulum: true } },
+  });
   const program = { id: uuid(), createdAt: "a", updatedAt: "b", lengthMin: 30 as const, focusCategoryIds: [cat.id], saved: false, pausesEnabled: true, warnings: ["w"],
     items: [{ type: "exercise" as const, exerciseId: ex.id, durationMin: 5, phase: "technique" as const, locked: true }, { type: "pause" as const, durationMin: 2 }] };
   await saveDraft(db, program);

@@ -23,6 +23,20 @@
     return out.slice(0, 10);
   }, []);
 
+  // tempo development from all sessions, oldest first
+  // svelte-ignore state_referenced_locally
+  const tempos = live<{ at: string; bpm: number }[]>(async () => {
+    const out: { at: string; bpm: number }[] = [];
+    for (const s of await db.sessions.orderBy("startedAt").toArray()) for (const en of s.entries) if (en.exerciseId === id && en.tempo) out.push({ at: s.startedAt, bpm: en.tempo });
+    return out;
+  }, []);
+  const spark = $derived.by(() => {
+    const t = tempos.value;
+    if (t.length < 2) return "";
+    const lo = Math.min(...t.map((x) => x.bpm)), hi = Math.max(...t.map((x) => x.bpm));
+    return t.map((x, i) => `${(i / (t.length - 1)) * 200},${30 - ((x.bpm - lo) / Math.max(1, hi - lo)) * 26}`).join(" ");
+  });
+
   const e = $derived(exercise.value);
   const cats = $derived(e ? e.categoryIds.map((cid) => categories.value.find((c) => c.id === cid)).filter((c): c is Category => !!c) : []);
   const source = $derived(e?.sourceId ? sources.value.find((s) => s.id === e.sourceId) : undefined);
@@ -85,6 +99,20 @@
     <p class="card pre">{e.instructions}</p>
   {/if}
 
+  {#if tempos.value.length}
+    <h2>Tempoentwicklung</h2>
+    <div class="card tempo">
+      {#if spark}
+        <svg viewBox="0 0 200 34" class="spark" role="img" aria-label={`Tempo von ${tempos.value[0].bpm} auf ${tempos.value.at(-1)?.bpm} BPM`}>
+          <polyline points={spark} fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
+        </svg>
+      {/if}
+      <ol class="tlist">
+        {#each [...tempos.value].reverse().slice(0, 8) as t (t.at)}<li><span>{fmt(t.at)}</span><strong>{t.bpm} BPM</strong></li>{/each}
+      </ol>
+    </div>
+  {/if}
+
   <h2>Verlauf</h2>
   {#if history.value.length}
     <ul class="hist card">
@@ -116,6 +144,9 @@
   dt { color: var(--text-muted); font-size: .85rem; }
   dd { margin: 0; }
   .pre { white-space: pre-wrap; }
+  .spark { width: 100%; height: 70px; }
+  .tlist { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; }
+  .tlist li { display: flex; justify-content: space-between; min-height: 32px; align-items: center; }
   .hist { list-style: none; margin: 0; padding: .4rem 1rem; display: grid; }
   .hist li { display: flex; justify-content: space-between; gap: 1rem; min-height: 40px; align-items: center; }
 </style>

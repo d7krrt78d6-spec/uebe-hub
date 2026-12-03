@@ -168,7 +168,23 @@
 |---|---|---|
 | 5 | Freie Länge (10–180 Min.) und Phasen | **fertig** (Unit-Tests über alle Längen und Kombinationen) |
 | 1 | Teilen-Export, Platzhalterseiten, Fehlende Seiten auffüllen | **fertig** (Unit- und E2E-Test inkl. Versatz und Ausschnitten) |
-| 2 | Metronom im Übe-Modus | **offen** |
+| 2 | Metronom im Übe-Modus | **fertig** (Scheduler getestet; Hören und Blinken auf iPad/iPhone noch zu prüfen) |
 | 3 | Pencil-Annotationen | **offen** (Tabelle `annotations` und Felder liegen schon im Schema 3) |
 
 Schema 3 ist für alle v1.1-Punkte vorbereitet (`sources.shareable`, `annotations`, `exercises.metronome`/`visibleLayers`, Settings-Felder, `programs.phases`).
+
+## v1.1 Punkt 2: Metronom (fertig)
+
+**Umfang**
+- `src/metronome/schedule.ts` (rein, ohne Audio): Taktarten 1–16 / 2, 4, 8, 16, Bezugswert (Viertel, Achtel, punktierte Viertel, Halbe), Gruppierung (z. B. 7/8 als 2+2+3), neun Unterteilungen inkl. Swing-Achtel, Akzentmuster pro Schlag und pro Unterteilung (Akzent → normal → stumm), Voreinstellungen „Standard“, „2 und 4“, „Nur Offbeats“, „Nur die Eins“, Verschieben des Musters, stille Takte (fest x spielen / y stumm, zufällig mit Wahrscheinlichkeit und höchstens 2 stummen Takten in Folge), Tempo-Treppe (auf-/abwärts, Takte oder Sekunden, Halten oder Stoppen am Ziel, Pendeln „2 vor, 1 zurück“, „Halten“ und „Zurück“, Wechsel nur auf der Eins). Änderungen während des Spielens gelten ab dem nächsten Schlag, Taktartwechsel ab dem nächsten Takt.
+- `src/metronome/audio.ts`: Web Audio mit Look-ahead-Scheduler (Timer im Worker alle 25 ms, 100 ms im Voraus auf `AudioContext.currentTime`), drei selbst synthetisierte Klänge (Klick, Holzblock, Piepton) mit getrennten Lautstärken für Akzent, Schlag und Unterteilung, Blinken an derselben Uhr (plus Ausgabelatenz), iOS-Stummschalter-Workaround (`navigator.audioSession` oder stilles Audio-Element), stoppt beim Verlassen der App.
+- `MetronomePanel` im Übe-Modus (auch Einzelübung): großer Start/Stopp, Tempo mit −/+ (Halten beschleunigt), Zahleneingabe, Schieberegler, Tap-Tempo (Mittel der letzten 4 Taps, Reset nach 2 s), Schlag-Kacheln, aufklappbare Bereiche für Takt, Akzente (mit eigenen benannten Voreinstellungen), Klang, stille Takte und Treppe. Rand-Blitz (Kategoriefarbe beim Akzent, im Dunkelmodus gedämpft), „Nur Blinken“.
+- Pro Übung gespeichert (`exercise.metronome`, automatisch beim Verlassen des Schritts), vorbelegt mit aktuellem Tempo, sonst Zieltempo, sonst 80. Startet nie von selbst, stoppt beim Wechsel des Schritts. Taste **M** und wählbar die Leertaste (Einstellungen → Metronom) starten/stoppen.
+- „Fertig“ schlägt das gespielte Tempo (bei Treppe das höchste erreichte) als erreichtes Tempo vor; ein Tipp übernimmt es nach `tempoCurrent` und in den Verlaufseintrag. Die Übungsansicht zeigt die Tempoentwicklung als Linie und Liste.
+- Backup und Teilen-Export enthalten die Metronom-Einstellungen (Roundtrip-Test).
+
+**Prüfungen**
+- 40 Scheduler-Tests: 1000 Schläge bei 30 und 300 BPM mit Abweichung unter 1 ms (tatsächlich unter 1e-9 s), alle Unterteilungen und Taktarten, Gruppierungen, Akzentvoreinstellungen, stille Takte (Raster bleibt exakt), Treppe (Schrittzahl, nur auf der Eins, auf-/abwärts, Pendeln, Stoppen, Halten, Zurück), Live-Änderungen, Wertebereiche. Gesamt 194 Unit-Tests und 3 E2E-Tests grün.
+- Im Browser: Metronom läuft, Kacheln leuchten im Takt, Treppe 200 → 240 BPM, 7/8 mit Gruppierung, Einstellungen bleiben nach Neuladen erhalten, Taste M.
+
+**Noch auf dem Gerät zu prüfen** (Abnahmekriterien, die nur dort gehen): Klick und Blinken sichtbar und hörbar synchron auf dem iPad, Klick bei eingeschaltetem Stummschalter auf dem iPhone, Verhalten nach Bildschirmsperre.

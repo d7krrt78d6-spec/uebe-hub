@@ -3,7 +3,10 @@
   import { db } from "../db/db";
   import { clearPractice, finishPractice, loadPractice, savePractice } from "../db/practice";
   import type { Category, Exercise, Page, Source } from "../db/types";
+  import MetronomePanel from "../components/MetronomePanel.svelte";
   import ScoreViewer from "../components/ScoreViewer.svelte";
+  import { defaultMetronome } from "../metronome/schedule";
+  import type { MetronomeSettings } from "../db/types";
   import { app } from "../lib/app.svelte";
   import { live } from "../lib/live.svelte";
   import { navigate } from "../lib/router.svelte";
@@ -39,6 +42,8 @@
   let sessionNote = $state("");
   let saving = $state(false);
   let resumed = $state(false);
+  let metro: MetronomePanel | undefined = $state();
+  let reachedBpm = $state<number | undefined>();
 
   function persist(next: PracticeState) {
     st = touch(next, Date.now());
@@ -119,6 +124,7 @@
       lastIndex = i;
       tempoInput = undefined;
       noteInput = "";
+      reachedBpm = undefined;
     }
   });
 
@@ -135,6 +141,13 @@
   const toggle = () => { resumed = false; if (st) persist(togglePause(st, Date.now())); };
   const plusMinute = () => st && persist(addMinute(st, Date.now()));
   const startNow = () => st && persist(skipTransition(st, Date.now()));
+
+  const metroInitial = $derived<MetronomeSettings>(
+    ex?.metronome ?? { ...defaultMetronome(ex?.tempoCurrent ?? ex?.tempoTarget ?? 80), sound: app.settings?.metronomeSound ?? "click" },
+  );
+  async function saveMetronome(sets: MetronomeSettings) {
+    if (ex) await db.exercises.update(ex.id, { metronome: sets });
+  }
 
   function bumpTempo(delta: number) {
     const base = tempoInput ?? ex?.tempoCurrent ?? ex?.tempoTarget ?? 60;
@@ -166,9 +179,13 @@
   function onKey(e: KeyboardEvent) {
     const t = e.target as HTMLElement | null;
     if (t && /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName)) return;
-    if (e.key === " " && st && !st.finished && !transition) {
+    if (!st || st.finished || transition) return;
+    if (e.key === "m" || e.key === "M") {
+      if (step?.kind === "exercise") { e.preventDefault(); void metro?.toggle(); }
+    } else if (e.key === " ") {
       e.preventDefault();
-      toggle();
+      if (app.settings?.metronomeSpaceKey === "metronome" && step?.kind === "exercise") void metro?.toggle();
+      else toggle();
     }
   }
 </script>
@@ -304,6 +321,15 @@
           </div>
         {/if}
 
+        {#if step?.kind === "exercise" && exercises.loaded}
+          {#key st.index}
+            <MetronomePanel bind:this={metro} initial={metroInitial} onsave={saveMetronome} onreached={(b) => (reachedBpm = b)} accentColor={catById.get(ex?.categoryIds[0] ?? "")?.color} />
+          {/key}
+          {#if reachedBpm && reachedBpm !== tempoInput}
+            <button class="reach" onclick={() => (tempoInput = reachedBpm)}>Metronom-Tempo {reachedBpm} BPM als erreicht übernehmen</button>
+          {/if}
+        {/if}
+
         {#if !stopwatch}
           <div class="overall">
             <div class="orow"><span>{Math.floor(doneMin)} / {planned} Min.</span></div>
@@ -385,6 +411,7 @@
   .tempoctl { display: flex; align-items: center; gap: .6rem; }
   .tval { min-width: 3rem; text-align: center; font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .quick input { min-height: var(--tap); padding: 0 .7rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
+  .reach { justify-self: start; }
   .overall { display: grid; gap: .3rem; }
   .link { border: none; background: transparent; justify-self: start; padding: 0; color: var(--accent); }
   .up { margin: 0; padding: 0; list-style: none; display: grid; gap: .2rem; }

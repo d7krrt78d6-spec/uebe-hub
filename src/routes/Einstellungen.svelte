@@ -90,6 +90,42 @@
   {/if}
 </div>
 
+<h2>Metronom</h2>
+<div class="card rows">
+  <label>
+    <span>Standard-Klang</span>
+    <select value={s.metronomeSound} onchange={(e) => set({ metronomeSound: e.currentTarget.value as Settings["metronomeSound"] })}>
+      <option value="click">Klick</option><option value="wood">Holzblock</option><option value="beep">Piepton</option>
+    </select>
+  </label>
+  <label>
+    <span>Leertaste im Übe-Modus</span>
+    <select value={s.metronomeSpaceKey} onchange={(e) => set({ metronomeSpaceKey: e.currentTarget.value as Settings["metronomeSpaceKey"] })}>
+      <option value="timer">Timer pausieren und fortsetzen</option><option value="metronome">Metronom starten und stoppen</option>
+    </select>
+  </label>
+  <label>
+    <span>Rand-Blitz im Takt</span>
+    <input type="checkbox" checked={s.metronomeFlash} onchange={(e) => set({ metronomeFlash: e.currentTarget.checked })} />
+  </label>
+  {#if s.metronomeFlash}
+    <label>
+      <span>Helligkeit des Blitzes</span>
+      <input type="range" min="0.1" max="1" step="0.05" value={s.metronomeFlashBrightness} oninput={(e) => set({ metronomeFlashBrightness: Number(e.currentTarget.value) })} />
+    </label>
+  {/if}
+  {#if s.accentPresets.length}
+    <div class="row"><span>Eigene Akzent-Voreinstellungen</span></div>
+    {#each s.accentPresets as p (p.name)}
+      <div class="row">
+        <span>{p.name} <span class="muted">({p.beatsPerBar} Schläge)</span></span>
+        <button class="danger" onclick={() => set({ accentPresets: s.accentPresets.filter((x) => x.name !== p.name) })}>Löschen</button>
+      </div>
+    {/each}
+  {/if}
+  <p class="muted hint">Taste „M“ startet und stoppt das Metronom im Übe-Modus. Tempo, Taktart, Akzente und Treppe merkt sich die App pro Übung.</p>
+</div>
+
 <h2>Speicher</h2>
 <div class="card rows">
   <div class="row"><span>Dauerhafter Speicher</span><strong>{persistLabel[storage.persisted]}</strong></div>
