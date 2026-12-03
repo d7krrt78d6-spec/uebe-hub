@@ -1,5 +1,5 @@
 /** Builds a minimal synthetic PDF: staff lines plus the text "Testseite n" on every page. */
-export function makeTestPdf(pageCount: number): Uint8Array {
+export function makeTestPdf(pageCount: number, opts: { bars?: number[] } = {}): Uint8Array {
   const objs: string[] = [];
   const kids: string[] = [];
   objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
@@ -10,6 +10,8 @@ export function makeTestPdf(pageCount: number): Uint8Array {
     let c = "0.5 w\n";
     for (let l = 0; l < 5; l++) c += `50 ${600 - l * 8} m 545 ${600 - l * 8} l S\n`;
     c += `BT /F1 28 Tf 50 700 Td (Testseite ${i + 1}) Tj ET\n`;
+    // optional: n black bars at the top, so a rendered page can be told apart by counting them
+    for (let k = 0; k < (opts.bars?.[i] ?? 0); k++) c += `0 g 50 ${800 - k * 20} 400 12 re f\n`;
     objs[pageObj] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contentObj} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`;
     objs[contentObj] = `<< /Length ${c.length} >>\nstream\n${c}endstream`;
   }
