@@ -1,16 +1,19 @@
 import type { Category, Exercise, Phase, Program, ProgramItem } from "../db/types";
 import { nowIso, uuid } from "../lib/id";
-import { PHASE_LABEL, PHASE_ORDER, phaseBudget, redistribute, BUDGET_TABLE, type ProgramLength } from "./budget";
+import { PHASE_LABEL, PHASE_ORDER, budget as computeBudget, redistribute } from "./budget";
 import { placePauses } from "./pauses";
 import { Rng } from "./prng";
 import { candidatesByPhase, fillPhase, pickReplacement, type WeightContext } from "./select";
 
-export { LENGTHS, PHASE_LABEL, PHASE_ORDER, type ProgramLength } from "./budget";
+export { LENGTHS, PHASE_LABEL, PHASE_ORDER } from "./budget";
 
 export interface GenerateInput {
-  lengthMin: ProgramLength;
+  /** 10-180, multiple of 5 */
+  lengthMin: number;
   focusCategoryIds: string[];
   pausesEnabled: boolean;
+  /** Phases to use, default all four. At least one. */
+  phases?: Phase[];
 }
 
 type ExerciseItem = Extract<ProgramItem, { type: "exercise" }>;
@@ -33,7 +36,7 @@ export function rerollProgram(
 ): Program {
   const locked = program.items.filter((i): i is ExerciseItem => i.type === "exercise" && i.locked);
   const next = build(
-    { lengthMin: program.lengthMin, focusCategoryIds: program.focusCategoryIds, pausesEnabled },
+    { lengthMin: program.lengthMin, focusCategoryIds: program.focusCategoryIds, pausesEnabled, phases: program.phases },
     exercises, categories, now, new Rng(seed), locked,
   );
   return { ...next, id: program.id, createdAt: program.createdAt, name: program.name, saved: program.saved };
@@ -59,13 +62,16 @@ function build(
   const warnings: string[] = [];
   const ctx: WeightContext = { focusCategoryIds: new Set(input.focusCategoryIds), now };
   const lockedIds = new Set(locked.map((l) => l.exerciseId));
+  const activePhases = (input.phases?.length ? input.phases : PHASE_ORDER).filter((p) => PHASE_ORDER.includes(p));
   const pools = candidatesByPhase(exercises.filter((e) => !lockedIds.has(e.id)), categories);
+  for (const p of PHASE_ORDER) if (!activePhases.includes(p)) pools[p] = []; // deselected phases do not appear
   const lockedMin = (p: Phase) => locked.filter((l) => l.phase === p).reduce((a, l) => a + l.durationMin, 0);
-  const pauseTotal = input.pausesEnabled ? BUDGET_TABLE[input.lengthMin].pause : 0;
+  const b = computeBudget(input.lengthMin, activePhases, input.pausesEnabled);
+  const pauseTotal = b.pause;
 
-  // Phases without any exercise hand their minutes to the others.
-  const empty = new Set(PHASE_ORDER.filter((p) => !pools[p].length && !locked.some((l) => l.phase === p)));
-  const base = phaseBudget(input.lengthMin, input.pausesEnabled);
+  // Active phases without any exercise hand their minutes to the others.
+  const empty = new Set(activePhases.filter((p) => !pools[p].length && !locked.some((l) => l.phase === p)));
+  const base = b.phases;
   for (const p of PHASE_ORDER) {
     if (empty.has(p) && base[p] > 0 && exercises.length) warnings.push(`Keine Übungen für ${PHASE_LABEL[p]} vorhanden.`);
   }
@@ -112,7 +118,7 @@ function build(
   if (!exercises.some((e) => e.active)) warnings.push("Keine aktiven Übungen vorhanden. Lege zuerst Übungen an.");
 
   // Pauses, then give unplaceable pause minutes to the exercises.
-  const { pauses, absorbed } = placePauses(items, pauseTotal);
+  const { pauses, absorbed } = placePauses(items, pauseTotal, b.longPause);
   if (pauseTotal - absorbed > 0 && items.length) extend(pauseTotal - absorbed);
   const out: ProgramItem[] = [];
   items.forEach((it, i) => {
@@ -124,7 +130,7 @@ function build(
   const t = nowIso();
   return {
     id: uuid(), createdAt: t, updatedAt: t, lengthMin: input.lengthMin, focusCategoryIds: [...input.focusCategoryIds],
-    items: out, saved: false, pausesEnabled: input.pausesEnabled, warnings,
+    phases: [...activePhases], items: out, saved: false, pausesEnabled: input.pausesEnabled, warnings,
   };
 }
 

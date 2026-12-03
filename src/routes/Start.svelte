@@ -6,7 +6,9 @@
   import type { Category, Exercise, Program, Session } from "../db/types";
   import { app, updateSettings } from "../lib/app.svelte";
   import { agoLabel, backupStatus, latestSession, staleExercises, startOfWeek, sessionsInWeek, weekMinutes } from "../lib/stats";
-  import { generateProgram, LENGTHS, type ProgramLength } from "../generator";
+  import { generateProgram, LENGTHS, PHASE_LABEL, PHASE_ORDER } from "../generator";
+  import { LENGTH_MAX, LENGTH_MIN, LENGTH_STEP } from "../generator/budget";
+  import type { Phase } from "../db/types";
   import { live } from "../lib/live.svelte";
   import { navigate } from "../lib/router.svelte";
 
@@ -21,6 +23,24 @@
   }
 
   let focus = $state<string[]>([]);
+  let phases = $state<Phase[]>([...PHASE_ORDER]);
+  // svelte-ignore state_referenced_locally
+  let freeLength = $state(app.settings?.lastCustomLengthMin ?? 20);
+  let phasesOpen = $state(false);
+  const quick = LENGTHS as readonly number[];
+  const lastCustom = $derived(app.settings?.lastCustomLengthMin);
+  const showPhases = $derived(phasesOpen || freeLength < 20 || phases.length < PHASE_ORDER.length);
+  const isShort = $derived(freeLength < 20);
+
+  function togglePhase(p: Phase) {
+    if (phases.includes(p)) {
+      if (phases.length > 1) phases = phases.filter((x) => x !== p); // at least one phase stays on
+    } else phases = PHASE_ORDER.filter((x) => x === p || phases.includes(x));
+  }
+  const presetWarmup = () => (phases = ["warmup", "technique"]);
+  const presetAll = () => (phases = [...PHASE_ORDER]);
+  const categoryPhaseOff = (c: Category) => !phases.includes(c.phase);
+  const bump = (d: number) => (freeLength = Math.min(LENGTH_MAX, Math.max(LENGTH_MIN, freeLength + d)));
   const pauses = $derived(app.settings?.pausesEnabled ?? true);
   const sessions = live<Session[]>(() => db.sessions.toArray(), []);
   const hasSources = live<boolean>(async () => (await db.pages.count()) > 0, false);
@@ -37,11 +57,12 @@
     focus = focus.includes(id) ? focus.filter((f) => f !== id) : [...focus, id];
   }
 
-  async function generate(len: ProgramLength) {
+  async function generate(len: number) {
     const program = generateProgram(
-      { lengthMin: len, focusCategoryIds: focus, pausesEnabled: pauses },
+      { lengthMin: len, focusCategoryIds: focus.filter((id) => { const c = categories.value.find((x) => x.id === id); return !c || phases.includes(c.phase); }), pausesEnabled: pauses, phases },
       exercises.value, categories.value, new Date(), (Math.random() * 2 ** 32) >>> 0,
     );
+    if (!quick.includes(len)) await updateSettings({ lastCustomLengthMin: len });
     await saveDraft(db, program);
     navigate("/programm");
   }
@@ -98,6 +119,34 @@
   {#each LENGTHS as min (min)}
     <button class="primary" onclick={() => generate(min)}>{min} Min.</button>
   {/each}
+  {#if lastCustom && !quick.includes(lastCustom)}
+    <button class="primary" onclick={() => generate(lastCustom)} title="Zuletzt genutzte freie Länge">{lastCustom} Min.</button>
+  {/if}
+</div>
+
+<div class="free card">
+  <span class="muted">Freie Länge</span>
+  <div class="freerow">
+    <button onclick={() => bump(-LENGTH_STEP)} disabled={freeLength <= LENGTH_MIN} aria-label="5 Minuten weniger">−</button>
+    <input type="range" min={LENGTH_MIN} max={LENGTH_MAX} step={LENGTH_STEP} bind:value={freeLength} aria-label="Länge in Minuten" />
+    <button onclick={() => bump(LENGTH_STEP)} disabled={freeLength >= LENGTH_MAX} aria-label="5 Minuten mehr">+</button>
+    <strong class="val">{freeLength} Min.</strong>
+    <button class="primary" onclick={() => generate(freeLength)}>Erstellen</button>
+  </div>
+</div>
+
+<div class="phases">
+  <button class="link" onclick={() => (phasesOpen = !showPhases)} aria-expanded={showPhases}>{showPhases ? "▾" : "▸"} Phasen ({phases.length} von 4)</button>
+  {#if showPhases}
+    {#if isShort}<p class="hint">Kurzes Programm – Phasen anpassen? Die Standardauswahl bleibt „alle“.</p>{/if}
+    <div class="chips">
+      {#each PHASE_ORDER as p (p)}
+        <button class="chip phase" class:on={phases.includes(p)} aria-pressed={phases.includes(p)} onclick={() => togglePhase(p)}>{PHASE_LABEL[p]}</button>
+      {/each}
+      <button class="chip preset" onclick={presetWarmup}>Einspielen</button>
+      <button class="chip preset" onclick={presetAll}>Alle</button>
+    </div>
+  {/if}
 </div>
 
 <div class="opts">
@@ -110,7 +159,11 @@
 <p class="muted small">Fokus (optional):</p>
 <div class="chips">
   {#each categories.value as c (c.id)}
-    <button class="chip" class:on={focus.includes(c.id)} style:--c={c.color} aria-pressed={focus.includes(c.id)} onclick={() => toggleFocus(c.id)}>{c.name}</button>
+    <button
+      class="chip" class:on={focus.includes(c.id) && !categoryPhaseOff(c)} class:off={categoryPhaseOff(c)} style:--c={c.color}
+      aria-pressed={focus.includes(c.id)} disabled={categoryPhaseOff(c)}
+      title={categoryPhaseOff(c) ? `Phase „${PHASE_LABEL[c.phase]}“ ist abgewählt` : undefined}
+      onclick={() => toggleFocus(c.id)}>{c.name}</button>
   {/each}
 </div>
 
@@ -165,6 +218,17 @@
   .btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 600; }
   .lengths { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: .8rem; }
   .lengths button { min-height: 72px; font-size: 1.3rem; }
+  .free { display: grid; gap: .4rem; margin-top: .8rem; }
+  .freerow { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+  .freerow input[type="range"] { flex: 1 1 140px; min-width: 120px; accent-color: var(--accent); height: var(--tap); }
+  .val { min-width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+  .phases { margin: .6rem 0 0; }
+  .link { border: none; background: transparent; padding: 0; color: var(--accent); min-height: var(--tap); }
+  .hint { margin: .2rem 0 .5rem; color: var(--warn-text); background: var(--warn-bg); padding: .4rem .7rem; border-radius: 10px; font-size: .92rem; }
+  .chip.phase { border-color: var(--accent); }
+  .chip.phase.on { background: var(--accent); color: var(--accent-text); }
+  .chip.preset { border-style: dashed; border-color: var(--border); }
+  .chip.off { opacity: .4; }
   .opts { margin: .8rem 0 .2rem; }
   .pauses { display: inline-flex; align-items: center; gap: .6rem; min-height: var(--tap); }
   .pauses input { width: 26px; height: 26px; accent-color: var(--accent); }

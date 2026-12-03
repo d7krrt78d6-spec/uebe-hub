@@ -23,6 +23,8 @@ function splitEvenly(total: number, parts: number): number[] {
 export function placePauses(
   items: readonly { durationMin: number; phase: Phase }[],
   totalPause: number,
+  /** One additional long pause (part of `totalPause`) around the middle of the session. */
+  longPause = 0,
 ): { pauses: PlannedPause[]; absorbed: number } {
   if (totalPause <= 0 || items.length < 2) return { pauses: [], absorbed: 0 };
 
@@ -35,9 +37,20 @@ export function placePauses(
   for (let i = 0; i < items.length - 1; i++) if (items[i].phase !== "warmup") candidates.push(i);
   if (!candidates.length) return { pauses: [], absorbed: 0 };
 
+  // the long pause sits at the boundary closest to the middle of the playing time
+  const long: PlannedPause[] = [];
+  if (longPause > 0 && longPause <= totalPause) {
+    let best = candidates[0];
+    for (const c of candidates) if (Math.abs(cum[c] - play / 2) < Math.abs(cum[best] - play / 2)) best = c;
+    long.push({ afterIndex: best, durationMin: longPause });
+    candidates.splice(candidates.indexOf(best), 1);
+    totalPause -= longPause;
+    if (totalPause <= 0 || !candidates.length) return { pauses: long, absorbed: longPause };
+  }
+
   const wanted = Math.round(play / PAUSE_INTERVAL_MIN);
   const k = Math.min(
-    Math.max(wanted, Math.ceil(totalPause / PAUSE_MAX)),
+    Math.max(wanted - long.length, Math.ceil(totalPause / PAUSE_MAX)),
     totalPause,
     candidates.length,
   );
@@ -57,5 +70,7 @@ export function placePauses(
     chosen.push(best);
   }
   chosen.sort((a, b) => a - b);
-  return { pauses: chosen.map((afterIndex, i) => ({ afterIndex, durationMin: durations[i] })), absorbed };
+  const regular = chosen.map((afterIndex, i) => ({ afterIndex, durationMin: durations[i] }));
+  const all = [...regular, ...long].sort((a, b) => a.afterIndex - b.afterIndex);
+  return { pauses: all, absorbed: absorbed + (long.length ? longPause : 0) };
 }

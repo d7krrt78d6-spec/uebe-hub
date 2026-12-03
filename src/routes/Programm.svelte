@@ -132,6 +132,9 @@
   <h1>Übeprogramm</h1>
   <p class="muted">
     {program.name ? `${program.name} · ` : ""}Ziel {program.lengthMin} Min.
+    {#if program.phases && program.phases.length < 4}
+      · Nur: {program.phases.map((p) => PHASE_LABEL[p]).join(", ")}
+    {/if}
     {#if program.focusCategoryIds.length}
       · Fokus: {program.focusCategoryIds.map((id) => catById.get(id)?.name).filter(Boolean).join(", ")}
     {/if}
