@@ -151,3 +151,24 @@
 | Backup → Zurücksetzen → Import identisch inkl. Bilder | Erfüllt (Roundtrip-Test, Browser, E2E). |
 | Hell/Dunkel nach System, manuell umschaltbar | Erfüllt (System-Dunkelmodus gesehen, Umschalter vorhanden). |
 | iPhone: alles erreichbar und bedienbar | Alle Ansichten bei 375 px geprüft, ohne seitliches Überlaufen. Feinpolitur bewusst nicht Teil von v1. |
+
+## Backup-Bugfix (nach BUGFIX-backup.md) – fertig
+
+- **A + D:** Export prüft Archivgröße und Einträge, zeigt Fehler an, `lastBackupAt` wird erst nach dem Sichern **aller** Teile gesetzt. `navigator.share` nur mit `files` (keine Zusatz-Textdatei).
+- **B:** Backup in Teilen (ca. 100 MB, Konstante `DEFAULT_PART_LIMIT_BYTES`), `manifest.json` + `part.json`, eigener ZIP-Writer (STORE, Blobs werden referenziert) und -Reader (nur Inhaltsverzeichnis, Slices). Teile werden nacheinander gebaut, selbstgeprüft und einzeln geteilt oder heruntergeladen.
+- **C:** Import mehrerer Dateien, Prüfung (gleiche `backupId`, fehlende oder doppelte Teile, Größen) vor dem Löschen; alte Einzeldatei-Backups bleiben importierbar.
+- **E:** „Daten prüfen“ liest jedes Notenbild wirklich aus, der Export macht das vorab. Eine Umstellung auf ArrayBuffer war nicht nötig (die Bilder waren lesbar).
+- **Fund über den WebKit-Test:** Speichert man `Blob.slice()` einer Datei in IndexedDB, schreibt WebKit pro Seite die **ganze** Datei (77 GB bei 800 Seiten). Der Import kopiert die Bytes jetzt in frische Blobs. Vermutlich wäre das Einspielen mehrteiliger Backups auf dem iPad daran gescheitert.
+- **Tests:** Unit-Tests (Aufteilung, ZIP, Roundtrip, Fehlerfälle, Datenprüfung) und Playwright **mit WebKit**: 800 Seiten à ca. 500 KB, mehrere gültige Teile, fehlender Teil wird abgelehnt, Roundtrip identisch, Plattenverbrauch begrenzt. WebKit braucht ein persistentes Profil (das Standard-Testprofil kann keine Blobs speichern).
+- **Noch manuell auf dem iPad:** Export des echten Bestands (790 Seiten) in „Dateien“, Entpacken jedes Teils, Import auf einem zweiten Gerät.
+
+## v1.1 – Stand
+
+| # | Punkt | Stand |
+|---|---|---|
+| 5 | Freie Länge (10–180 Min.) und Phasen | **fertig** (Unit-Tests über alle Längen und Kombinationen) |
+| 1 | Teilen-Export, Platzhalterseiten, Fehlende Seiten auffüllen | **fertig** (Unit- und E2E-Test inkl. Versatz und Ausschnitten) |
+| 2 | Metronom im Übe-Modus | **offen** |
+| 3 | Pencil-Annotationen | **offen** (Tabelle `annotations` und Felder liegen schon im Schema 3) |
+
+Schema 3 ist für alle v1.1-Punkte vorbereitet (`sources.shareable`, `annotations`, `exercises.metronome`/`visibleLayers`, Settings-Felder, `programs.phases`).
