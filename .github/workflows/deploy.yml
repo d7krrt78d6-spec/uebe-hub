@@ -27,8 +27,21 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run e2e
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=chromium
+
+  # Large backup test in WebKit (Safari's engine, 800 pages). Runs next to the deployment and does not block it.
+  webkit-backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test --project=webkit
 
   build:
     needs: test

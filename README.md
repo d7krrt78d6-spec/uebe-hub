@@ -24,11 +24,11 @@ npm install
 npm run dev      # mit --host, im WLAN auf dem iPad erreichbar
 npm run check    # svelte-check / TypeScript
 npm test         # Vitest (Generator, Backup, Datenbank, Import-Logik)
-npm run e2e      # Playwright-Smoke-Test gegen den Produktions-Build
+npm run e2e      # Playwright: Smoke-Test (Chromium) und Großtest Backup mit 800 Seiten (WebKit)
 npm run build    # Produktions-Build nach dist/
 ```
 
-Für den End-to-End-Test einmalig den Browser laden: `npx playwright install chromium`.
+Für die End-to-End-Tests einmalig die Browser laden: `npx playwright install chromium webkit`.
 
 Über `http://<Mac-IP>:5173` im lokalen WLAN lässt sich die App auf dem iPad ausprobieren. Installieren als PWA (Teilen → Zum Home-Bildschirm) und der Service Worker (Offline) funktionieren erst über HTTPS, also nach dem Deploy.
 
