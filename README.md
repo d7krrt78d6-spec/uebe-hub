@@ -11,6 +11,7 @@ Die vollständige Spezifikation steht in [SPEC.md](SPEC.md), der Stand der Umset
 - **Stapel-Import eigener Übungen:** Dateien wie `Legato - Studie 1.pdf` in der Quelle „Eigene Übungen“ werden mit Vorschau zu Übungen.
 - **Generator:** Programme mit 30, 45, 60 oder 90 Minuten, optional mit Fokus-Kategorien und Pausen. Schritte tauschen, sperren, verschieben, Dauer ändern, als Vorlage speichern.
 - **Übe-Modus:** Noten, Timer, Pausen, Display bleibt an, Fortsetzen nach App-Neustart, danach Eintrag im Verlauf.
+- **Markieren mit dem Pencil:** Stift, Textmarker, Radierer, Lasso, Text, drei Ebenen; die Markierungen hängen an der Notenseite.
 - **Metronom** im Übe-Modus: Taktarten, Unterteilungen, verschiebbare Akzente, stille Takte, Tempo-Treppe, Blinken. Einstellungen merkt sich die App pro Übung.
 - **Verlauf und Statistik:** Einheiten, Wochenübersicht, „lange nicht geübt“.
 - **Backup:** ZIP mit allen Daten und Notenbildern, Export und Import.

@@ -9,6 +9,7 @@
   import PageThumb from "../components/PageThumb.svelte";
   import ScoreViewer from "../components/ScoreViewer.svelte";
   import { rotateImage } from "../import/imaging";
+  import { pagesWithAnnotations, rotatePageAnnotations } from "../db/annotations";
   import { kindLabel } from "../lib/labels";
   import { live } from "../lib/live.svelte";
   import { nowIso } from "../lib/id";
@@ -24,6 +25,7 @@
   // svelte-ignore state_referenced_locally
   const missing = live<Set<string>>(() => missingPageIds(db, id), new Set());
   let filling = $state<{ pageId?: string } | null>(null);
+  const annotated = live<Set<string>>(() => pagesWithAnnotations(db), new Set());
   let eShareable = $state(false);
   let importing = $state(false);
 
@@ -95,7 +97,10 @@
     for (const pageId of selected) {
       const page = await db.pages.get(pageId);
       const img = page && (await db.pageImages.get(page.blobId));
-      if (img) await replacePageImage(db, pageId, await rotateImage(img.blob, dir));
+      if (img) {
+        await replacePageImage(db, pageId, await rotateImage(img.blob, dir));
+        await rotatePageAnnotations(db, pageId, dir, page!.height / page!.width); // marks turn with the page
+      }
     }
   });
 
@@ -213,6 +218,7 @@
             aria-label={`Seite ${i + 1}${p.label ? `, gedruckt ${p.label}` : ""}`}
           >
             <PageThumb pageId={p.id} />
+            {#if annotated.value.has(p.id)}<span class="pen" title="Mit Markierungen" aria-label="Mit Markierungen">✎</span>{/if}
             <span class="cap">{i + 1}{p.label ? ` · S. ${p.label}` : ""}</span>
             {#if manage && selected.has(p.id)}<span class="check">✓</span>{/if}
           </button>
@@ -253,5 +259,6 @@
   .cell { position: relative; display: grid; gap: .3rem; width: 100%; height: auto; padding: .4rem; text-align: center; background: var(--surface); }
   .cell.sel { outline: 3px solid var(--accent); }
   .cap { font-size: .8rem; color: var(--text-muted); }
+  .pen { position: absolute; left: .4rem; top: .4rem; background: var(--surface); border: 1px solid var(--border); border-radius: 50%; width: 22px; height: 22px; line-height: 20px; font-size: .8rem; }
   .check { position: absolute; top: .3rem; right: .3rem; background: var(--accent); color: var(--accent-text); border-radius: 50%; width: 24px; height: 24px; line-height: 24px; font-size: .9rem; }
 </style>

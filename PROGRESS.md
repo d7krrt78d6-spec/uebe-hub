@@ -169,7 +169,7 @@
 | 5 | Freie Länge (10–180 Min.) und Phasen | **fertig** (Unit-Tests über alle Längen und Kombinationen) |
 | 1 | Teilen-Export, Platzhalterseiten, Fehlende Seiten auffüllen | **fertig** (Unit- und E2E-Test inkl. Versatz und Ausschnitten) |
 | 2 | Metronom im Übe-Modus | **fertig** (Scheduler getestet; Hören und Blinken auf iPad/iPhone noch zu prüfen) |
-| 3 | Pencil-Annotationen | **offen** (Tabelle `annotations` und Felder liegen schon im Schema 3) |
+| 3 | Pencil-Annotationen | **fertig** (Pencil, Touch und Handballen noch auf dem iPad zu prüfen) |
 
 Schema 3 ist für alle v1.1-Punkte vorbereitet (`sources.shareable`, `annotations`, `exercises.metronome`/`visibleLayers`, Settings-Felder, `programs.phases`).
 
@@ -188,3 +188,19 @@ Schema 3 ist für alle v1.1-Punkte vorbereitet (`sources.shareable`, `annotation
 - Im Browser: Metronom läuft, Kacheln leuchten im Takt, Treppe 200 → 240 BPM, 7/8 mit Gruppierung, Einstellungen bleiben nach Neuladen erhalten, Taste M.
 
 **Noch auf dem Gerät zu prüfen** (Abnahmekriterien, die nur dort gehen): Klick und Blinken sichtbar und hörbar synchron auf dem iPad, Klick bei eingeschaltetem Stummschalter auf dem iPhone, Verhalten nach Bildschirmsperre.
+
+## v1.1 Punkt 3: Pencil-Annotationen (fertig)
+
+**Umfang**
+- Markierungen hängen an der **Seite** (`annotations`, Index `pageId`) und erscheinen überall, wo die Seite gezeigt wird: Quelle durchblättern, jede Übung, Übe-Modus. Bei einem Ausschnitt wird derselbe Ausschnitt-Rahmen verwendet, außerhalb Liegendes bleibt unsichtbar.
+- Drei Ebenen mit frei benennbaren Namen und Farben (Einstellungen → Markierungen), je ein Auge zum Ein- und Ausblenden, „Alle an/aus“. Gezeichnet wird in die aktive Ebene, die anderen erscheinen abgedunkelt. Eine Übung kann sich eigene sichtbare Ebenen merken (`visibleLayers`, im Übungsformular).
+- Werkzeuge: Stift (Ebenenfarbe oder 4 Farben, 3 Stärken, druckempfindlich, geglättet), Textmarker (3 Farben, halbtransparent, Multiply), Radierer (ganzer Strich oder punktgenau, nur aktive Ebene), Lasso (auswählen, verschieben, löschen, in andere Ebene verschieben), Text-Notiz (3 Größen, bearbeitbar), Rückgängig/Wiederholen (60 Schritte pro Seite, solange der Bearbeitungsmodus offen ist), „Ebene leeren“ mit Bestätigung.
+- **Zeichnen nur im Bearbeitungsmodus** (Stift-Symbol in der Notenansicht). Dort zeichnen Pencil und Maus, der **Finger zoomt und verschiebt**, Berührungen kurz nach einem Stiftkontakt (Handballen) werden ignoriert; Einstellung „Mit Finger zeichnen“ für Geräte ohne Stift (ein zweiter Finger zoomt dann). Blättern im Bearbeitungsmodus nur über die Buttons und Pfeiltasten.
+- Darstellung als Vektoren (SVG) auf der Seite, scharf bei jedem Zoom; im Dunkelmodus mit invertierten Noten bekommen die Markierungen denselben Filter. Speichern automatisch (nach jeder Aktion, beim Seitenwechsel und beim Verlassen). Thumbnails mit Stift-Symbol bei markierten Seiten.
+- Löscht man eine Seite oder Quelle, gehen die Markierungen mit. Dreht man eine Seite, drehen die Markierungen mit. „Fehlende Seiten auffüllen“ lässt sie unverändert, sie erscheinen auf den nachgeladenen Bildern. Backup und Teilen-Export (Ebenenauswahl, nur Quellen mit Noten) enthalten sie.
+- Datenmodell vorbereitet für spätere Stempel (`kind`).
+
+**Prüfungen**
+- 216 Unit-Tests (Geometrie, Radierer, Lasso, Drehen und Zurückdrehen, Rückgängig mit Limit, Zeichen-Routing Pencil/Finger/Handballen, Ebenen-Sichtbarkeit, Datenbank, Kaskade, Drehung; 500 Striche à 100 Punkte in unter einer Sekunde) und der E2E-Test `annotations.spec.ts`: außerhalb des Bearbeitungsmodus entsteht nichts, Zeichnen, Ebenen, Radierer wirkt nur auf die aktive Ebene, Rückgängig und Wiederholen, Ebene aus- und einblenden, Textnotiz, Ausschnitt, Neuladen, Thumbnail-Symbol.
+
+**Noch auf dem iPad zu prüfen:** Pencil zeichnet, Finger zoomt, Handballen erzeugen keine Striche; Druckempfindlichkeit; flüssiges Zoomen und Blättern bei einer Seite mit 500 Strichen; Lesbarkeit der Farben im Dunkelmodus. Die Werkzeugleiste ist auf dem iPhone hoch und lässt wenig Platz für die Noten (nicht feinpoliert).

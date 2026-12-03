@@ -3,6 +3,7 @@
   import { validateDraft, type ExerciseDraft } from "../db/exercises";
   import type { Category, Page, PageRef, Source } from "../db/types";
   import type { Rect } from "../lib/crop";
+  import { app } from "../lib/app.svelte";
   import { live } from "../lib/live.svelte";
   import CropEditor from "./CropEditor.svelte";
   import PageRefPicker from "./PageRefPicker.svelte";
@@ -180,6 +181,18 @@
     </div>
     <label class="field"><span>Übehinweise</span><textarea rows="3" bind:value={d.instructions} placeholder="z. B. in allen Tonarten, pp"></textarea></label>
     <label class="field"><span>Tags (mit Komma getrennt)</span><input bind:value={tagsText} placeholder="staccato, B-Dur" /></label>
+    <div class="field">
+      <span>Markierungen beim Üben</span>
+      <label class="check"><input type="radio" name="layers" checked={d.visibleLayers === undefined} onchange={() => (d.visibleLayers = undefined)} /> wie in den Einstellungen</label>
+      <label class="check"><input type="radio" name="layers" checked={d.visibleLayers !== undefined} onchange={() => (d.visibleLayers = d.visibleLayers ?? [0, 1, 2])} /> nur diese Ebenen:</label>
+      {#if d.visibleLayers !== undefined}
+        <div class="chips">
+          {#each [0, 1, 2] as l (l)}
+            <label class="check"><input type="checkbox" checked={d.visibleLayers.includes(l as 0 | 1 | 2)} onchange={(e) => { const cur = d.visibleLayers ?? []; d.visibleLayers = e.currentTarget.checked ? [...cur, l as 0 | 1 | 2].sort() : cur.filter((x) => x !== l); }} /> {app.settings?.layerNames[l] ?? `Ebene ${l + 1}`}</label>
+          {/each}
+        </div>
+      {/if}
+    </div>
     <label class="check"><input type="checkbox" bind:checked={d.favorite} /> Favorit</label>
     <label class="check"><input type="checkbox" bind:checked={d.active} /> Aktiv (inaktive Übungen ignoriert der Generator)</label>
   </fieldset>

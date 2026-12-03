@@ -79,7 +79,7 @@
 
   <div class="viewer">
     {#if e.pageRefs.length}
-      <ScoreViewer refs={e.pageRefs} title={e.title} />
+      <ScoreViewer refs={e.pageRefs} title={e.title} layers={e.visibleLayers} />
     {:else}
       <p class="muted pad">Keine Noten verknüpft. Unter „Bearbeiten“ lässt sich eine Seite oder ein Ausschnitt wählen.</p>
     {/if}

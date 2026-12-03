@@ -126,6 +126,25 @@
   <p class="muted hint">Taste „M“ startet und stoppt das Metronom im Übe-Modus. Tempo, Taktart, Akzente und Treppe merkt sich die App pro Übung.</p>
 </div>
 
+<h2>Markierungen (Pencil)</h2>
+<div class="card rows">
+  {#each [0, 1, 2] as l (l)}
+    <div class="row">
+      <input type="color" value={s.layerColors[l]} aria-label={`Farbe Ebene ${l + 1}`} onchange={(e) => { const c = [...s.layerColors] as Settings["layerColors"]; c[l] = e.currentTarget.value; set({ layerColors: c }); }} />
+      <input class="lname" value={s.layerNames[l]} aria-label={`Name Ebene ${l + 1}`} onchange={(e) => { const n = [...s.layerNames] as Settings["layerNames"]; n[l] = e.currentTarget.value.trim() || s.layerNames[l]; set({ layerNames: n }); }} />
+    </div>
+  {/each}
+  <label>
+    <span>Alle Markierungen anzeigen</span>
+    <input type="checkbox" checked={s.annotationsVisible} onchange={(e) => set({ annotationsVisible: e.currentTarget.checked })} />
+  </label>
+  <label>
+    <span>Mit dem Finger zeichnen (für Geräte ohne Stift)</span>
+    <input type="checkbox" checked={s.fingerDrawing} onchange={(e) => set({ fingerDrawing: e.currentTarget.checked })} />
+  </label>
+  <p class="muted hint">Markierungen gehören zur Notenseite und erscheinen überall, wo die Seite angezeigt wird. Mit dem Stift-Symbol in der Notenansicht beginnt das Markieren. Der Stift zeichnet, der Finger zoomt und verschiebt.</p>
+</div>
+
 <h2>Speicher</h2>
 <div class="card rows">
   <div class="row"><span>Dauerhafter Speicher</span><strong>{persistLabel[storage.persisted]}</strong></div>
@@ -171,4 +190,6 @@
   input[type="checkbox"] { width: 26px; height: 26px; accent-color: var(--accent); }
   .actions { display: flex; gap: .7rem; flex-wrap: wrap; }
   .hint { margin: .2rem 0 .4rem; font-size: .9rem; }
+  .row input[type="color"] { width: var(--tap); height: var(--tap); padding: 2px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
+  .lname { flex: 1; min-height: var(--tap); padding: 0 .7rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
 </style>

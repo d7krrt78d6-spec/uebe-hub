@@ -1,8 +1,12 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { AnnotationController } from "../annotations/controller.svelte";
+  import { routePointer, visibleLayers } from "../annotations/geometry";
   import { db } from "../db/db";
   import type { PageRef } from "../db/types";
   import { app, isDarkTheme } from "../lib/app.svelte";
+  import AnnotationOverlay from "./AnnotationOverlay.svelte";
+  import AnnotationToolbar from "./AnnotationToolbar.svelte";
 
   let {
     refs,
@@ -13,7 +17,10 @@
     onmark,
     markLabel = "+ Übung",
     allowFill = true,
+    layers,
   }: {
+    /** Annotation layers to show (an exercise can remember its own); default: the global setting. */
+    layers?: number[];
     refs: PageRef[]; start?: number; title?: string; overlay?: boolean; onclose?: () => void;
     /** Offer to import the missing music of a placeholder page (not in practice mode). */
     allowFill?: boolean;
@@ -38,6 +45,31 @@
 
   const current = $derived(refs[index]);
   const invert = $derived(app.settings?.invertScores === true && isDarkTheme());
+
+  // --- pencil annotations ---------------------------------------------------------------------------------------
+  const ctl = new AnnotationController();
+  let sheetEl: HTMLElement | undefined = $state();
+  const aspect = $derived(current && dims[current.pageId] ? dims[current.pageId].h / dims[current.pageId].w : 1.4);
+  const shown = $derived(
+    app.settings ? visibleLayers(app.settings, layers, ctl.editing ? ctl.layer : undefined) : ([true, true, true] as [boolean, boolean, boolean]),
+  );
+  $effect(() => { ctl.layerColors = app.settings?.layerColors ?? ctl.layerColors; });
+  // load the marks of the page being shown (also in plain viewing, so they appear everywhere the page is shown)
+  $effect(() => {
+    const id = current?.pageId;
+    if (id && dims[id] && !missing[id]) void ctl.setPage(id, dims[id].h / dims[id].w);
+  });
+
+  /** Client coordinates -> position on the page (0..1), taking zoom, pan and the exercise's crop into account. */
+  function toPage(cx: number, cy: number) {
+    const r = sheetEl!.getBoundingClientRect();
+    const u = Math.min(1, Math.max(0, (cx - r.left) / r.width)), v = Math.min(1, Math.max(0, (cy - r.top) / r.height));
+    const c = current?.crop;
+    return c ? { x: c.x + u * c.w, y: c.y + v * c.h } : { x: u, y: v };
+  }
+  async function leaveEdit() {
+    await ctl.exit();
+  }
 
   async function ensure(pageId: string) {
     if (cache.has(pageId)) return;
@@ -71,6 +103,7 @@
   });
 
   onDestroy(() => {
+    void ctl.exit(); // saves pending marks
     for (const url of cache.values()) if (url) URL.revokeObjectURL(url);
     cache.clear();
   });
@@ -122,7 +155,26 @@
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
 
+  const touchIds = new Map<number, { x: number; y: number }>();
+
   function down(e: PointerEvent) {
+    ctl.noteTouch(e);
+    const route = routePointer({
+      pointerType: e.pointerType, editMode: ctl.editing, fingerDrawing: app.settings?.fingerDrawing === true, penActiveRecently: ctl.penActiveRecently(),
+    });
+    if (route === "ignore") return;
+    if (e.pointerType === "touch" && ctl.editing) touchIds.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (route === "draw") {
+      // with finger drawing a second finger means zoom: drop the stroke and pinch instead
+      if (e.pointerType === "touch" && touchIds.size >= 2) {
+        ctl.cancelStroke();
+        for (const [id, pos] of touchIds) pointers.set(id, pos);
+        gesture = { kind: "pinch", startX: 0, startY: 0, startT: 0, startPan: pan, dist0: dist(), scale0: scale, moved: true };
+        return;
+      }
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      if (ctl.pointerDown(e, toPage)) return;
+    }
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
@@ -133,6 +185,9 @@
   }
 
   function move(e: PointerEvent) {
+    ctl.noteTouch(e);
+    if (touchIds.has(e.pointerId)) touchIds.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ctl.activePointer === e.pointerId) { ctl.pointerMove(e, toPage); return; }
     if (!pointers.has(e.pointerId) || !gesture) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (gesture.kind === "pinch" && pointers.size >= 2) {
@@ -147,6 +202,8 @@
   }
 
   function up(e: PointerEvent) {
+    touchIds.delete(e.pointerId);
+    if (ctl.activePointer === e.pointerId) { ctl.pointerUp(e, toPage); return; }
     const g = gesture;
     pointers.delete(e.pointerId);
     if (!g) return;
@@ -161,7 +218,7 @@
 
     if (g.moved) {
       // swipe to turn pages (only while not zoomed)
-      if (scale === 1 && Math.abs(dx) > 70 && Math.abs(dy) < 60 && e.timeStamp - g.startT < 700) go(dx < 0 ? 1 : -1);
+      if (!ctl.editing && scale === 1 && Math.abs(dx) > 70 && Math.abs(dy) < 60 && e.timeStamp - g.startT < 700) go(dx < 0 ? 1 : -1);
       return;
     }
 
@@ -174,13 +231,15 @@
     }
     lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
     // edge tap -> turn page
-    if (scale === 1) {
+    if (scale === 1 && !ctl.editing) {
       if (rel < 0.2) go(-1);
       else if (rel > 0.8) go(1);
     }
   }
 
   function cancel(e: PointerEvent) {
+    touchIds.delete(e.pointerId);
+    if (ctl.activePointer === e.pointerId) ctl.cancelStroke();
     pointers.delete(e.pointerId);
     if (pointers.size === 0) gesture = null;
   }
@@ -188,11 +247,17 @@
   function onKey(e: KeyboardEvent) {
     const t = e.target as HTMLElement | null;
     if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    if (ctl.editing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      if (e.shiftKey) ctl.redo(); else ctl.undo();
+      return;
+    }
     switch (e.key) {
       case "ArrowRight": case "ArrowDown": case "PageDown": go(1); break;
       case "ArrowLeft": case "ArrowUp": case "PageUp": go(-1); break;
       case "Escape":
-        if (fullscreen) fullscreen = false;
+        if (ctl.editing) void leaveEdit();
+        else if (fullscreen) fullscreen = false;
         else onclose?.();
         break;
       default: return;
@@ -210,11 +275,18 @@
       <strong class="title">{title}</strong>
       <span class="muted count">{refs.length ? `${index + 1} / ${refs.length}` : ""}</span>
       {#if onmark}<button onclick={() => onmark(index)}>{markLabel}</button>{/if}
+      {#if current && !missing[current.pageId]}
+        <button class:on={ctl.editing} aria-pressed={ctl.editing} onclick={() => (ctl.editing ? void leaveEdit() : ctl.enter())} aria-label="Markieren" title="Mit dem Stift markieren">✎</button>
+      {/if}
       <button onclick={() => zoomTo(scale > 1 ? 1 : 2.5)} aria-label="Zoom umschalten">{scale > 1 ? "−" : "+"}</button>
       <button onclick={() => (fullscreen = true)} aria-label="Vollbild">⤢</button>
     </header>
   {:else}
     <button class="exit" onclick={() => (fullscreen = false)} aria-label="Vollbild beenden">⤡</button>
+  {/if}
+
+  {#if ctl.editing && app.settings}
+    <AnnotationToolbar {ctl} settings={app.settings} ondone={leaveEdit} />
   {/if}
 
   <div
@@ -241,7 +313,7 @@
       </div>
     {:else if current && urls[current.pageId]}
       <div class="pan" style:transform={`translate(${pan.x}px, ${pan.y}px) scale(${scale})`}>
-        <div class="sheet" style:width={`${sheetW}px`} style:height={`${sheetH}px`}>
+        <div class="sheet" bind:this={sheetEl} style:width={`${sheetW}px`} style:height={`${sheetH}px`}>
           <img
             src={urls[current.pageId]}
             alt=""
@@ -252,6 +324,16 @@
             style:left={current.crop ? `${(-current.crop.x / current.crop.w) * 100}%` : "0"}
             style:top={current.crop ? `${(-current.crop.y / current.crop.h) * 100}%` : "0"}
           />
+          <!-- the marks sit on the page exactly like the image: same crop window, same filter in dark mode -->
+          <div
+            class="marks" class:invert class:editing={ctl.editing}
+            style:width={current.crop ? `${100 / current.crop.w}%` : "100%"}
+            style:height={current.crop ? `${100 / current.crop.h}%` : "100%"}
+            style:left={current.crop ? `${(-current.crop.x / current.crop.w) * 100}%` : "0"}
+            style:top={current.crop ? `${(-current.crop.y / current.crop.h) * 100}%` : "0"}
+          >
+            <AnnotationOverlay {ctl} {aspect} {shown} colors={app.settings?.layerColors ?? []} />
+          </div>
         </div>
       </div>
     {:else}
@@ -287,6 +369,8 @@
   .pan { transform-origin: center; will-change: transform; }
   .sheet { position: relative; overflow: hidden; background: #fff; box-shadow: 0 1px 8px rgba(0, 0, 0, .25); }
   img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; }
+  .marks { position: absolute; pointer-events: none; }
+  .marks.invert { filter: invert(1) hue-rotate(180deg); }
   img.invert { filter: invert(1) hue-rotate(180deg); }
   .missing { display: grid; gap: .6rem; text-align: center; padding: 1.5rem; max-width: 36rem; }
   .missing .where { font-size: clamp(1.6rem, 5vw, 2.6rem); font-weight: 700; margin: 0; }

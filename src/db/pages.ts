@@ -50,10 +50,11 @@ export async function appendPage(db: UebeHubDB, sourceId: string, p: NewPage): P
 /** Deletes pages with images/thumbs, closes index gaps and drops references from exercises. */
 export async function deletePages(db: UebeHubDB, sourceId: string, pageIds: string[]): Promise<void> {
   const ids = new Set(pageIds);
-  await db.transaction("rw", [db.pages, db.pageImages, db.pageThumbs, db.exercises, db.sources], async () => {
+  await db.transaction("rw", [db.pages, db.pageImages, db.pageThumbs, db.exercises, db.sources, db.annotations], async () => {
     const doomed = (await db.pages.bulkGet(pageIds)).filter((p): p is Page => !!p);
     await db.pageImages.bulkDelete(doomed.map((p) => p.blobId));
     await db.pageThumbs.where("pageId").anyOf(pageIds).delete();
+    await db.annotations.where("pageId").anyOf(pageIds).delete();
     await db.pages.bulkDelete(pageIds);
 
     const affected = await db.exercises.filter((e) => e.pageRefs.some((r) => ids.has(r.pageId))).toArray();
@@ -129,11 +130,12 @@ export async function replacePageImage(
 
 /** Removes a source with all its pages. Exercises survive but lose the source and page links. */
 export async function deleteSource(db: UebeHubDB, sourceId: string): Promise<void> {
-  await db.transaction("rw", [db.sources, db.pages, db.pageImages, db.pageThumbs, db.exercises], async () => {
+  await db.transaction("rw", [db.sources, db.pages, db.pageImages, db.pageThumbs, db.exercises, db.annotations], async () => {
     const pages = await db.pages.where("sourceId").equals(sourceId).toArray();
     const pageIds = pages.map((p) => p.id);
     await db.pageImages.bulkDelete(pages.map((p) => p.blobId));
     await db.pageThumbs.where("pageId").anyOf(pageIds).delete();
+    await db.annotations.where("pageId").anyOf(pageIds).delete();
     await db.pages.bulkDelete(pageIds);
     const ids = new Set(pageIds);
     const affected = await db.exercises
