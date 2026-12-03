@@ -229,7 +229,7 @@
           {#if nextExercise}<p class="muted">Danach: {nextExercise.title}</p>{/if}
         </div>
       {:else if ex && ex.pageRefs.length}
-        {#key st.index}<ScoreViewer refs={ex.pageRefs} title={ex.title} />{/key}
+        {#key st.index}<ScoreViewer refs={ex.pageRefs} title={ex.title} allowFill={false} />{/key}
       {:else}
         <div class="pausebox">
           <p class="label">{step?.exerciseId ? exTitle(step.exerciseId) : ""}</p>

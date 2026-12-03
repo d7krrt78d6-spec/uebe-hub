@@ -1,9 +1,10 @@
 <script lang="ts">
   import { db } from "../db/db";
   import {
-    applyLabelOffset, deletePages, deleteSource, listPages, moveSelected, reorderPages, replacePageImage, setLabel,
+    applyLabelOffset, deletePages, deleteSource, listPages, missingPageIds, moveSelected, reorderPages, replacePageImage, setLabel,
   } from "../db/pages";
   import type { Page, Source } from "../db/types";
+  import FillMissingDialog from "../components/FillMissingDialog.svelte";
   import ImportDialog from "../components/ImportDialog.svelte";
   import PageThumb from "../components/PageThumb.svelte";
   import ScoreViewer from "../components/ScoreViewer.svelte";
@@ -11,7 +12,7 @@
   import { kindLabel } from "../lib/labels";
   import { live } from "../lib/live.svelte";
   import { nowIso } from "../lib/id";
-  import { navigate } from "../lib/router.svelte";
+  import { navigate, router } from "../lib/router.svelte";
 
   let { id }: { id: string } = $props();
 
@@ -20,7 +21,21 @@
   // svelte-ignore state_referenced_locally
   const pages = live<Page[]>(() => listPages(db, id), []);
 
+  // svelte-ignore state_referenced_locally
+  const missing = live<Set<string>>(() => missingPageIds(db, id), new Set());
+  let filling = $state<{ pageId?: string } | null>(null);
+  let eShareable = $state(false);
   let importing = $state(false);
+
+  // "?fill=<pageId>" (link from a placeholder page in the viewer) opens the single-page dialog
+  $effect(() => {
+    const f = router.query.get("fill");
+    if (f) { viewerAt = null; filling = { pageId: f }; }
+  });
+  function closeFill() {
+    filling = null;
+    if (router.query.get("fill")) navigate(`/quellen/${id}`);
+  }
   let editing = $state(false);
   let manage = $state(false);
   let viewerAt = $state<number | null>(null);
@@ -36,7 +51,7 @@
   function startEdit() {
     const s = source.value;
     if (!s) return;
-    [eTitle, eAuthor, eNotes, eKind] = [s.title, s.author ?? "", s.notes ?? "", s.kind];
+    [eTitle, eAuthor, eNotes, eKind, eShareable] = [s.title, s.author ?? "", s.notes ?? "", s.kind, s.shareable === true];
     editing = true;
   }
 
@@ -46,6 +61,7 @@
       author: eAuthor.trim() || undefined,
       notes: eNotes.trim() || undefined,
       kind: eKind,
+      shareable: eShareable,
       updatedAt: nowIso(),
     });
     editing = false;
@@ -116,12 +132,17 @@
   {@const s = source.value}
   <h1>{s.title}</h1>
   <p class="muted">
-    {kindLabel[s.kind]}{s.author ? ` · ${s.author}` : ""} · {s.pageCount} {s.pageCount === 1 ? "Seite" : "Seiten"}
+    {kindLabel[s.kind]}{s.author ? ` · ${s.author}` : ""} ·
+    {#if missing.value.size > 0}{s.pageCount - missing.value.size} / {s.pageCount} Seiten vorhanden{:else}{s.pageCount} {s.pageCount === 1 ? "Seite" : "Seiten"}{/if}
+    {#if s.shareable} · Noten weitergebbar{/if}
   </p>
   {#if s.notes}<p>{s.notes}</p>{/if}
 
   <div class="actions">
     <button class="primary" onclick={() => (importing = true)}>+ Noten importieren</button>
+    {#if missing.value.size > 0}
+      <button class="primary" onclick={() => (filling = {})}>Fehlende Seiten auffüllen ({missing.value.size})</button>
+    {/if}
     {#if pages.value.length}
       <button onclick={() => (viewerAt = 0)}>Durchblättern</button>
       <button class:primary={manage} onclick={() => (manage ? leaveManage() : (manage = true))}>
@@ -141,6 +162,13 @@
         </select>
       </label>
       <label>Notizen<textarea bind:value={eNotes} rows="2"></textarea></label>
+      <label class="switch">
+        <input type="checkbox" bind:checked={eShareable} />
+        <span>
+          Noten dürfen weitergegeben werden (gemeinfrei oder eigenes Werk)
+          <small>Nur solche Quellen können beim „Zum Teilen exportieren“ mit Noten mitgegeben werden. Alle anderen gehen nur als Struktur mit, ohne Notenbilder.</small>
+        </span>
+      </label>
       <div class="actions">
         <button type="button" class="danger" onclick={removeSource}>Quelle löschen</button>
         <button type="button" onclick={() => (editing = false)}>Abbrechen</button>
@@ -193,6 +221,10 @@
     </ul>
   {/if}
 
+  {#if filling}
+    <FillMissingDialog sourceId={id} pageId={filling.pageId} onclose={closeFill} />
+  {/if}
+
   {#if importing}
     <ImportDialog sourceId={id} onclose={() => (importing = false)} ondone={() => { importing = false; manage = true; }} />
   {/if}
@@ -210,6 +242,9 @@
   .actions { display: flex; gap: .7rem; flex-wrap: wrap; margin: 1rem 0; }
   .edit { display: grid; gap: .6rem; margin-bottom: 1rem; }
   .edit label { display: grid; gap: .2rem; color: var(--text-muted); font-size: .9rem; }
+  .edit label.switch { grid-template-columns: auto 1fr; align-items: start; gap: .7rem; color: var(--text); }
+  .edit label.switch input { width: 26px; height: 26px; min-height: 0; accent-color: var(--accent); margin-top: .2rem; }
+  .edit label.switch small { display: block; color: var(--text-muted); font-size: .82rem; margin-top: .15rem; }
   input, select, textarea { min-height: var(--tap); padding: .4rem .7rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
   .toolbar { position: sticky; top: -1px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; }
   .labelrow { display: inline-flex; gap: .4rem; align-items: center; }

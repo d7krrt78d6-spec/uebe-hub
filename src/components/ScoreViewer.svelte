@@ -12,8 +12,11 @@
     onclose,
     onmark,
     markLabel = "+ Übung",
+    allowFill = true,
   }: {
     refs: PageRef[]; start?: number; title?: string; overlay?: boolean; onclose?: () => void;
+    /** Offer to import the missing music of a placeholder page (not in practice mode). */
+    allowFill?: boolean;
     /** Optional action on the current page, e.g. "create exercise from this page". */
     onmark?: (index: number) => void; markLabel?: string;
   } = $props();
@@ -29,6 +32,8 @@
   const MAX_SCALE = 5;
   const urls = $state<Record<string, string>>({});
   const dims = $state<Record<string, { w: number; h: number }>>({});
+  /** Placeholder pages (no stored image): shown as "Noten fehlen" with source and page number. */
+  const missing = $state<Record<string, { sourceId: string; title: string; number: string }>>({});
   const cache = new Map<string, string>(); // pageId -> object URL ("" while loading)
 
   const current = $derived(refs[index]);
@@ -39,6 +44,11 @@
     cache.set(pageId, "");
     const page = await db.pages.get(pageId);
     const img = page && (await db.pageImages.get(page.blobId));
+    if (page && !img) {
+      const src = await db.sources.get(page.sourceId);
+      missing[pageId] = { sourceId: page.sourceId, title: src?.title ?? "Quelle", number: page.label ?? String(page.index + 1) };
+      return; // stays in the cache as "" so it is not looked up again
+    }
     if (!page || !img) { cache.delete(pageId); return; }
     const url = URL.createObjectURL(img.blob);
     if (!cache.has(pageId)) { URL.revokeObjectURL(url); return; } // evicted meanwhile
@@ -56,6 +66,7 @@
       if (url) URL.revokeObjectURL(url);
       cache.delete(id);
       delete urls[id];
+      delete missing[id];
     }
   });
 
@@ -219,6 +230,15 @@
   >
     {#if !refs.length}
       <p class="muted">Keine Noten verknüpft.</p>
+    {:else if current && missing[current.pageId]}
+      {@const m = missing[current.pageId]}
+      <div class="missing" role="status">
+        <p class="where">{m.title}, Seite {m.number}</p>
+        <p class="what">Noten fehlen</p>
+        {#if allowFill}
+          <a class="fill" href={`#/quellen/${m.sourceId}?fill=${current.pageId}`}>Seite {m.number} aus deiner eigenen Ausgabe importieren</a>
+        {/if}
+      </div>
     {:else if current && urls[current.pageId]}
       <div class="pan" style:transform={`translate(${pan.x}px, ${pan.y}px) scale(${scale})`}>
         <div class="sheet" style:width={`${sheetW}px`} style:height={`${sheetH}px`}>
@@ -268,6 +288,10 @@
   .sheet { position: relative; overflow: hidden; background: #fff; box-shadow: 0 1px 8px rgba(0, 0, 0, .25); }
   img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; }
   img.invert { filter: invert(1) hue-rotate(180deg); }
+  .missing { display: grid; gap: .6rem; text-align: center; padding: 1.5rem; max-width: 36rem; }
+  .missing .where { font-size: clamp(1.6rem, 5vw, 2.6rem); font-weight: 700; margin: 0; }
+  .missing .what { font-size: 1.2rem; color: var(--text-muted); margin: 0; }
+  .missing .fill { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 1rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: inherit; text-decoration: none; }
   .exit {
     position: absolute; top: calc(.6rem + var(--sai-top)); right: calc(.6rem + var(--sai-right)); z-index: 2; opacity: .55;
   }

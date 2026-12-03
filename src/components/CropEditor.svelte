@@ -14,6 +14,7 @@
   // svelte-ignore state_referenced_locally
   let rect = $state<Rect | undefined>(crop ? { ...crop } : undefined);
   let url = $state<string>();
+  let noImage = $state(false);
   let box: HTMLElement | undefined = $state();
 
   $effect(() => {
@@ -22,7 +23,8 @@
     void (async () => {
       const page = await db.pages.get(pageId);
       const img = page && (await db.pageImages.get(page.blobId));
-      if (cancelled || !img) return;
+      if (cancelled) return;
+      if (!img) { noImage = true; return; }
       made = URL.createObjectURL(img.blob);
       url = made;
     })();
@@ -86,6 +88,8 @@
             </div>
           {/if}
         </div>
+      {:else if noImage}
+        <p class="muted">Für diese Seite fehlen die Noten. Importiere sie zuerst in der Quelle („Fehlende Seiten auffüllen“).</p>
       {:else}
         <p class="muted">Lade …</p>
       {/if}

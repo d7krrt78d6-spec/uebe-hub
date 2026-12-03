@@ -1,6 +1,6 @@
 <script lang="ts">
   import { db } from "../db/db";
-  import { createSource } from "../db/pages";
+  import { createSource, sourcePresence } from "../db/pages";
   import type { Source } from "../db/types";
   import ImportDialog from "../components/ImportDialog.svelte";
   import PageThumb from "../components/PageThumb.svelte";
@@ -18,6 +18,7 @@
     return out;
   }, {});
 
+  const presence = live<Record<string, { present: number; total: number }>>(() => sourcePresence(db), {});
   let importing = $state(false);
   let creating = $state(false);
   let title = $state("");
@@ -65,7 +66,11 @@
             <span class="muted">{kindLabel[s.kind]}</span>
           </span>
           <span class="muted nums">
-            {s.pageCount} {s.pageCount === 1 ? "Seite" : "Seiten"}<br />
+            {#if presence.value[s.id] && presence.value[s.id].present < presence.value[s.id].total}
+              {presence.value[s.id].present} / {presence.value[s.id].total} Seiten vorhanden<br />
+            {:else}
+              {s.pageCount} {s.pageCount === 1 ? "Seite" : "Seiten"}<br />
+            {/if}
             {exerciseCounts.value[s.id] ?? 0} Übungen
           </span>
         </a>
