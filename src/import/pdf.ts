@@ -91,3 +91,49 @@ export async function* renderPdfPages(file: Blob, signal?: AbortSignal): AsyncGe
     void task.destroy();
   }
 }
+
+export interface OpenedPdf {
+  numPages: number;
+  /** Renders page n (1-based) with the long edge `edge` px; retries once smaller if the result is blank. */
+  render(n: number, edge: number): Promise<RenderedPage & { blank: boolean }>;
+  close(): void;
+}
+
+/** Opens a PDF for random access to single pages (used by "Fehlende Seiten auffüllen"). */
+export async function openPdf(file: Blob): Promise<OpenedPdf> {
+  const pdfjs = await loadPdfjs();
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    wasmUrl: assetUrl("wasm"), standardFontDataUrl: assetUrl("standard_fonts"), iccUrl: assetUrl("iccs"), cMapUrl: assetUrl("cmaps"), cMapPacked: true,
+  });
+  const doc = await task.promise;
+  const draw = async (n: number, edge: number) => {
+    const page = await doc.getPage(n);
+    try {
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: edge / Math.max(base.width, base.height) });
+      const canvas = makeCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+      try {
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+        const blank = isBlankCanvas(canvas);
+        return { ...(await canvasToRenderedPage(canvas)), blank };
+      } finally {
+        releaseCanvas(canvas);
+      }
+    } finally {
+      page.cleanup();
+    }
+  };
+  return {
+    numPages: doc.numPages,
+    async render(n, edge) {
+      let r = await draw(n, edge);
+      if (r.blank && edge > 1600) r = await draw(n, 1600);
+      return r;
+    },
+    close() { void task.destroy(); },
+  };
+}

@@ -16,6 +16,19 @@ export function defaultSettings(): Settings {
     soundEnabled: true,
     vibrationEnabled: true,
     persistStatus: "unknown",
+    metronomeSound: "click",
+    metronomeVolumeAccent: 1,
+    metronomeVolumeBeat: 0.7,
+    metronomeVolumeSub: 0.35,
+    metronomeFlash: false,
+    metronomeFlashBrightness: 0.5,
+    metronomeSpaceKey: "timer",
+    accentPresets: [],
+    layerNames: ["Übe-Notizen", "Orchester", "Probespiel"],
+    layerColors: ["#d32f2f", "#1976d2", "#2e7d32"],
+    layersVisible: [true, true, true],
+    annotationsVisible: true,
+    fingerDrawing: false,
   };
 }
 

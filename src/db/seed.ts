@@ -50,7 +50,7 @@ export async function seedIfEmpty(db: UebeHubDB): Promise<boolean> {
       id: uuid(), createdAt: t, updatedAt: t, name, phase, color, order, archived: false,
     }));
     const sources: Source[] = SEED_SOURCES.map(([title, kind, author]) => ({
-      id: uuid(), createdAt: t, updatedAt: t, title, kind, author, pageCount: 0,
+      id: uuid(), createdAt: t, updatedAt: t, title, kind, author, pageCount: 0, shareable: false,
     }));
     await db.categories.bulkAdd(categories);
     await db.sources.bulkAdd(sources);

@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
-import { UebeHubDB } from "../src/db/db";
+import { SCHEMA_VERSION, UebeHubDB } from "../src/db/db";
 import { clearPractice, finishPractice, loadPractice, savePractice } from "../src/db/practice";
 import {
   addMinute, advance, buildSession, createState, elapsedMs, finishEarly, formatClock, inTransition, isPaused, markAlerted,
@@ -260,7 +260,7 @@ describe("schema migration v1 -> v2", () => {
 
     const upgraded = new UebeHubDB(name);
     await upgraded.open();
-    expect(upgraded.verno).toBe(2);
+    expect(upgraded.verno).toBe(SCHEMA_VERSION);
     expect((await upgraded.sources.get("s1"))!.title).toBe("Alt");
     await upgraded.practice.put({ id: "active", state: mk([ex("a", 1)]) });
     expect(await upgraded.practice.count()).toBe(1);

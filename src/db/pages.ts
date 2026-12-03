@@ -16,7 +16,7 @@ export async function createSource(
   data: { title: string; kind: Source["kind"]; author?: string },
 ): Promise<Source> {
   const t = nowIso();
-  const source: Source = { id: uuid(), createdAt: t, updatedAt: t, pageCount: 0, ...data };
+  const source: Source = { id: uuid(), createdAt: t, updatedAt: t, pageCount: 0, shareable: false, ...data };
   await db.sources.add(source);
   return source;
 }
@@ -148,4 +148,23 @@ export async function deleteSource(db: UebeHubDB, sourceId: string): Promise<voi
     }
     await db.sources.delete(sourceId);
   });
+}
+
+/** Ids of pages of a source (or all) that have no stored image: "placeholder pages" (e.g. after importing a share file). */
+export async function missingPageIds(db: UebeHubDB, sourceId?: string): Promise<Set<string>> {
+  const pages = sourceId ? await listPages(db, sourceId) : await db.pages.toArray();
+  const have = new Set((await db.pageImages.toCollection().primaryKeys()) as string[]);
+  return new Set(pages.filter((p) => !have.has(p.blobId)).map((p) => p.id));
+}
+
+/** Per source: how many pages exist and how many of them have an image. */
+export async function sourcePresence(db: UebeHubDB): Promise<Record<string, { present: number; total: number }>> {
+  const have = new Set((await db.pageImages.toCollection().primaryKeys()) as string[]);
+  const out: Record<string, { present: number; total: number }> = {};
+  await db.pages.each((p) => {
+    const e = (out[p.sourceId] ??= { present: 0, total: 0 });
+    e.total++;
+    if (have.has(p.blobId)) e.present++;
+  });
+  return out;
 }

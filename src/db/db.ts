@@ -1,13 +1,13 @@
 import Dexie, { type Table } from "dexie";
 import type { PracticeRecord } from "./practice";
-import type { Category, Exercise, Page, PageImage, PageThumb, Program, Session, Settings, Source } from "./types";
+import type { Annotation, Category, Exercise, Page, PageImage, PageThumb, Program, Session, Settings, Source } from "./types";
 
 /**
  * Schema versioning: every structural change gets a NEW `this.version(n)` block
  * (never edit an old one) plus an optional `.upgrade()` for data migration.
  * Keep SCHEMA_VERSION in sync; the backup format (milestone 7) records it.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export class UebeHubDB extends Dexie {
   categories!: Table<Category, string>;
@@ -20,6 +20,7 @@ export class UebeHubDB extends Dexie {
   sessions!: Table<Session, string>;
   settings!: Table<Settings, string>;
   practice!: Table<PracticeRecord, string>;
+  annotations!: Table<Annotation, string>;
 
   constructor(name = "uebe-hub") {
     super(name);
@@ -36,6 +37,14 @@ export class UebeHubDB extends Dexie {
     });
     // v2: the running practice session (one record) so it survives reloads and app restarts.
     this.version(2).stores({ practice: "id" });
+    // v3 (app version 1.1): pencil annotations; sources get the `shareable` flag (default false).
+    this.version(3)
+      .stores({ annotations: "id, pageId" })
+      .upgrade((tx) =>
+        tx.table("sources").toCollection().modify((s: { shareable?: boolean }) => {
+          if (s.shareable === undefined) s.shareable = false;
+        }),
+      );
   }
 }
 
