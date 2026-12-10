@@ -10,9 +10,13 @@
   import { changeDuration, insertExercise, moveItem, removeItem, toggleLock, totalMinutes, replaceExercise } from "../generator/edit";
   import { rerollProgram, swapCandidate } from "../generator";
   import { startProgram } from "../practice/start";
+  import { planFor } from "../generator/audition";
+  import type { Audition } from "../db/types";
 
   const categories = live<Category[]>(() => db.categories.toArray(), []);
   const exercises = live<Exercise[]>(() => db.exercises.toArray(), []);
+  const auditions = live<Audition[]>(() => db.auditions.toArray(), []);
+  const plan = $derived(planFor(auditions.value, new Date()));
   const sources = live<Source[]>(() => db.sources.toArray(), []);
   const pageIndex = live<Map<string, number>>(async () => {
     const m = new Map<string, number>();
@@ -47,13 +51,13 @@
 
   async function reroll() {
     if (!program) return;
-    const next = rerollProgram(program, exercises.value, categories.value, new Date(), seed(), app.settings?.pausesEnabled ?? true);
+    const next = rerollProgram(program, exercises.value, categories.value, new Date(), seed(), app.settings?.pausesEnabled ?? true, plan);
     program = await saveDraft(db, next);
   }
 
   async function swap(i: number) {
     if (!program) return;
-    const cand = swapCandidate(program, i, exercises.value, categories.value, new Date(), seed());
+    const cand = swapCandidate(program, i, exercises.value, categories.value, new Date(), seed(), plan);
     if (!cand) { notify("Keine weitere passende Übung vorhanden."); return; }
     await commit(replaceExercise(program.items, i, cand));
   }
@@ -78,6 +82,16 @@
   function notify(msg: string) {
     flash = msg;
     setTimeout(() => (flash = ""), 3500);
+  }
+
+  /** Instrument of the previous exercise item that has one (for the change hint). */
+  function lastInstrument(i: number): string | undefined {
+    if (!program) return undefined;
+    for (let k = i - 1; k >= 0; k--) {
+      const x = program.items[k];
+      if (x.type === "exercise" && x.instrument) return x.instrument;
+    }
+    return undefined;
   }
 
   function describe(it: ProgramItem) {
@@ -140,6 +154,11 @@
     {/if}
   </p>
 
+  {#if program.auditionPrep}
+    <div class="notice" role="status">
+      {program.dayMode === "taper" ? "Taper-Tag – bewusst wenig spielen." : program.dayMode === "auditionDay" ? "Probespieltag – nur Einspielen." : "Probespiel-Vorbereitung: Das Repertoire kommt aus deinen Probespielen."}
+    </div>
+  {/if}
   {#each program.warnings ?? [] as w}
     <div class="notice" role="status">{w}</div>
   {/each}
@@ -172,6 +191,9 @@
   <ol class="list" bind:this={listEl}>
     {#each program.items as it, i (i)}
       {@const d = describe(it)}
+      {#if it.type === "exercise" && it.instrument && lastInstrument(i) && it.instrument !== lastInstrument(i)}
+        <li class="switch" aria-label="Instrumentenwechsel">Wechsel auf {it.instrument}</li>
+      {/if}
       <li class="row card" class:dragging={dragIndex === i} data-row>
         <button
           class="handle" aria-label="Verschieben (Ziehen oder Pfeiltasten)"
@@ -226,6 +248,7 @@
   .row { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; }
   .row.dragging { box-shadow: 0 4px 16px rgba(0, 0, 0, .25); border-color: var(--accent); }
   .handle { touch-action: none; cursor: grab; border: none; background: transparent; color: var(--text-muted); padding: 0 .3rem; min-width: 32px; }
+  .switch { font-size: .85rem; color: var(--accent); font-weight: 600; padding: 0 .6rem; }
   .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
   .dot.pause { background: transparent; border: 2px dashed var(--text-muted); }
   .info { flex: 1; display: grid; min-width: 0; }

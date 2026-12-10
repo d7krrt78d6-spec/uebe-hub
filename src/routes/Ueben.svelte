@@ -91,6 +91,12 @@
   const exById = $derived(new Map(exercises.value.map((e) => [e.id, e])));
   const catById = $derived(new Map(categories.value.map((c) => [c.id, c])));
   const step = $derived(st ? currentStep(st) : undefined);
+  /** The instrument differs from the previous piece with an instrument (or this is the first one). */
+  const instrumentChange = $derived.by(() => {
+    if (!st || !step?.instrument) return false;
+    const before = st.steps.slice(0, st.index).reverse().find((s) => s.kind === "exercise" && s.instrument);
+    return !!before && before.instrument !== step.instrument;
+  });
   const ex = $derived(step?.exerciseId ? exById.get(step.exerciseId) : undefined);
   const stopwatch = $derived(st ? isStopwatch(st) : false);
   const elapsed = $derived(st ? elapsedMs(st, now) : 0);
@@ -297,6 +303,9 @@
         <h2 class="title">{step?.kind === "pause" ? "Pause – Ansatz entspannen" : exTitle(step?.exerciseId)}</h2>
         {#if ex}
           <p class="muted sub">{exSub(ex)}{step?.phase ? ` · ${PHASE_LABEL[step.phase]}` : ""}</p>
+          {#if step?.instrument}
+            <p class="instr" class:change={instrumentChange}>{instrumentChange ? "Wechsel auf " : "Instrument: "}{step.instrument}</p>
+          {/if}
           {#if ex.tempoTarget || ex.tempoCurrent}
             <p class="tempo">Tempo: aktuell <strong>{ex.tempoCurrent ?? "–"}</strong> · Ziel <strong>{ex.tempoTarget ?? "–"}</strong> BPM</p>
           {/if}
@@ -467,4 +476,6 @@
   .dialog { width: min(420px, 100%); display: grid; gap: .6rem; }
   .dialog h2 { margin: 0; }
   .dlgbtns { display: grid; gap: .6rem; }
+  .instr { margin: .1rem 0 0; font-weight: 600; }
+  .instr.change { color: var(--accent); }
 </style>

@@ -14,6 +14,8 @@
   import { activeAudition, daysUntil } from "../db/auditions";
   import { progress, summaryText } from "../auditions/readiness";
   import type { Audition } from "../db/types";
+  import { isoDate } from "../db/auditions";
+  import { nearestUpcoming, planFor, todayLength } from "../generator/audition";
 
   const categories = live<Category[]>(() => db.categories.orderBy("order").filter((c) => !c.archived).toArray(), []);
   const exercises = live<Exercise[]>(() => db.exercises.toArray(), []);
@@ -25,10 +27,24 @@
     if (confirm("Die offene Einheit verwerfen?")) await clearPractice(db);
   }
 
+  const sessions = live<Session[]>(() => db.sessions.toArray(), []);
   const auditions = live<Audition[]>(() => db.auditions.toArray(), []);
   const audition = $derived(activeAudition(auditions.value, app.settings?.activeAuditionId, new Date()));
   const auditionDays = $derived(audition ? daysUntil(audition.date, new Date()) : 0);
   const auditionProgress = $derived(audition ? progress(audition.items, new Map(exercises.value.map((e) => [e.id, e]))) : undefined);
+
+  // Audition preparation: on automatically while an audition is within the next 8 weeks, can be switched off.
+  const plan = $derived(planFor(auditions.value, new Date()));
+  let prepOff = $state(false);
+  const prepPlan = $derived(prepOff ? undefined : plan);
+  const nearest = $derived(nearestUpcoming(auditions.value, new Date()));
+  const today = $derived(isoDate(new Date()));
+  const playedToday = $derived(
+    sessions.value.filter((s) => s.kind !== "offInstrument" && isoDate(new Date(s.startedAt)) === today).reduce((a, s) => a + s.actualMin, 0),
+  );
+  const todaySuggestion = $derived(
+    plan && nearest ? todayLength(plan.mode, app.settings?.lastCustomLengthMin ?? 45, nearest.dailyPlayLimitMin, playedToday) : undefined,
+  );
 
   let focus = $state<string[]>([]);
   let phases = $state<Phase[]>([...PHASE_ORDER]);
@@ -50,7 +66,6 @@
   const categoryPhaseOff = (c: Category) => !phases.includes(c.phase);
   const bump = (d: number) => (freeLength = Math.min(LENGTH_MAX, Math.max(LENGTH_MIN, freeLength + d)));
   const pauses = $derived(app.settings?.pausesEnabled ?? true);
-  const sessions = live<Session[]>(() => db.sessions.toArray(), []);
   const hasSources = live<boolean>(async () => (await db.pages.count()) > 0, false);
   const stale = $derived(staleExercises(exercises.value, 5));
   const weekStart = startOfWeek(new Date());
@@ -67,10 +82,22 @@
 
   async function generate(len: number) {
     const program = generateProgram(
-      { lengthMin: len, focusCategoryIds: focus.filter((id) => { const c = categories.value.find((x) => x.id === id); return !c || phases.includes(c.phase); }), pausesEnabled: pauses, phases },
+      { lengthMin: len, focusCategoryIds: focus.filter((id) => { const c = categories.value.find((x) => x.id === id); return !c || phases.includes(c.phase); }), pausesEnabled: pauses, phases, audition: prepPlan },
       exercises.value, categories.value, new Date(), (Math.random() * 2 ** 32) >>> 0,
     );
     if (!quick.includes(len)) await updateSettings({ lastCustomLengthMin: len });
+    await saveDraft(db, program);
+    navigate("/programm");
+  }
+
+  /** "Programm für heute": today's suggestion with all four phases (taper day / audition day set their own). */
+  async function generateToday() {
+    if (!plan || !todaySuggestion) return;
+    if (todaySuggestion.limitReached && !confirm(`Das Tageslimit (${nearest?.dailyPlayLimitMin} Min.) ist schon erreicht. Trotzdem ein Programm erstellen?`)) return;
+    const program = generateProgram(
+      { lengthMin: todaySuggestion.lengthMin, focusCategoryIds: [], pausesEnabled: pauses, audition: plan },
+      exercises.value, categories.value, new Date(), (Math.random() * 2 ** 32) >>> 0,
+    );
     await saveDraft(db, program);
     navigate("/programm");
   }
@@ -127,6 +154,23 @@
   </a>
 {/if}
 
+{#if plan && todaySuggestion}
+  <div class="card today">
+    <div>
+      <strong>Programm für heute</strong>
+      <span class="muted">
+        {#if plan.mode === "taper"}Taper-Tag – bewusst wenig spielen.
+        {:else if plan.mode === "auditionDay"}Probespieltag – nur Einspielen.
+        {:else}Probespiel-Vorbereitung.{/if}
+        Heute gespielt: {playedToday} Min.
+        {#if todaySuggestion.limitReached}· Tageslimit erreicht
+        {:else}· Rest bis zum Limit: {todaySuggestion.remainingMin} Min.{/if}
+      </span>
+    </div>
+    <button class="primary" onclick={generateToday}>{todaySuggestion.lengthMin} Min. erstellen</button>
+  </div>
+{/if}
+
 <h2>Programm erstellen</h2>
 {#if exercises.loaded && counts.active === 0}
   <div class="notice" role="status">
@@ -168,6 +212,12 @@
 </div>
 
 <div class="opts">
+  {#if plan}
+    <label class="pauses">
+      <input type="checkbox" checked={!prepOff} onchange={(e) => (prepOff = !e.currentTarget.checked)} />
+      Probespiel-Vorbereitung (Repertoire aus den Probespielen)
+    </label><br />
+  {/if}
   <label class="pauses">
     <input type="checkbox" checked={pauses} onchange={(e) => updateSettings({ pausesEnabled: e.currentTarget.checked })} />
     Pausen einplanen
@@ -226,6 +276,8 @@
 {/if}
 
 <style>
+  .today { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin: .6rem 0; }
+  .today > div { display: grid; flex: 1 1 260px; }
   .aud { display: grid; gap: .5rem; text-decoration: none; color: inherit; margin: .6rem 0; }
   .aud > span:first-child { display: grid; }
   .meter { height: 10px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }

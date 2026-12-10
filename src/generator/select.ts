@@ -5,6 +5,8 @@ import type { Rng } from "./prng";
 export interface WeightContext {
   focusCategoryIds: ReadonlySet<string>;
   now: Date;
+  /** Replaces the default factors (audition rotation). */
+  factors?: readonly WeightFactor[];
 }
 
 /** A weight factor; the final weight is the product of all factors. New factors (exam dates, daily form, ...) plug in here. */
@@ -17,7 +19,7 @@ export const favoriteFactor: WeightFactor = (e) => (e.favorite ? 1.3 : 1);
 
 export const defaultFactors: readonly WeightFactor[] = [focusFactor, stalenessFactor, favoriteFactor];
 
-export function weightOf(e: Exercise, ctx: WeightContext, factors: readonly WeightFactor[] = defaultFactors): number {
+export function weightOf(e: Exercise, ctx: WeightContext, factors: readonly WeightFactor[] = ctx.factors ?? defaultFactors): number {
   return factors.reduce((w, f) => w * f(e, ctx), 1);
 }
 

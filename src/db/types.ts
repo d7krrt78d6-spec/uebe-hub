@@ -109,7 +109,7 @@ export interface Exercise extends Base {
 }
 
 export type ProgramItem =
-  | { type: "exercise"; exerciseId: string; durationMin: number; phase: Phase; locked: boolean; note?: string }
+  | { type: "exercise"; exerciseId: string; durationMin: number; phase: Phase; locked: boolean; note?: string; instrument?: string }
   | { type: "pause"; durationMin: number };
 
 export interface Program extends Base {
@@ -125,6 +125,10 @@ export interface Program extends Base {
   pausesEnabled?: boolean;
   /** Hints from the generator, e.g. "Keine Übungen für Cool-down vorhanden". */
   warnings?: string[];
+  /** v1.2: repertoire drawn from the upcoming auditions (needed for re-rolling). */
+  auditionPrep?: boolean;
+  /** v1.2: "taper" = day before an audition, "auditionDay" = warm-up only. */
+  dayMode?: "normal" | "taper" | "auditionDay";
 }
 
 export interface AuditionItem {

@@ -233,3 +233,18 @@ Nach `ROADMAP-v1.2.md`, Reihenfolge Schritt 1: Datenmodell, Migration, Probespie
 
 **Prüfungen**
 - 255 Unit-Tests (Stufen, Fortschritt, Warngrenzen genau bei 7 und 14 Tagen, Sortierung, Datenbank, Einstellungen) und der E2E-Test `bereitschaft.spec.ts` (Übersicht, Warnungen, Stufen setzen, Sortierung, Startseitenkarte, Üben mit Stand bei „Fertig“, Übungsansicht).
+
+## v1.2 Schritt 3: Rotation im Generator und Tagesvorschlag (fertig, lokal; nicht veröffentlicht)
+
+**Umfang**
+- **Probespiel-Vorbereitung** (Startseite, Schalter; automatisch an, solange ein geplantes Probespiel in den nächsten 8 Wochen liegt, abschaltbar): Die **Repertoire-Phase** zieht nur aus den Programmen dieser Probespiele (Vereinigung, Pflichtstück gewinnt, Nähe = nächster Termin). Einblasen, Technik und Cool-down bleiben wie bisher. Neu würfeln und Tauschen bleiben innerhalb des Probespielprogramms.
+- **Gewichtung** (`src/generator/audition.ts`, alle Konstanten in `AUDITION_RULES`): `max(0,2; fällig) × Standfaktor × Nähe`; Zieltakt neu 1, unsicher 1,5, sicher 3,5, reif 6 Tage; Standfaktor 1,5 / 1,4 / 1,0 / 0,7; nie gespielt gilt als deutlich fällig.
+- **Repertoire-Anteil** wächst zulasten der Technik: über 28 Tage unverändert, 28–8 Tage ×1,3, 7–2 Tage ×1,5.
+- **Pflichtstücke** bekommen 30 % der Repertoire-Zeit (40 % in den letzten 7 Tagen). Wenn das Pflichtstück in einem Stück nicht genau passt, geht der Rest an die Stellen.
+- **Instrumente bündeln:** Stellen werden nach Instrument gruppiert, die erste Gruppe ist das Instrument des Pflichtstücks. Im Programm und im Übe-Modus erscheint „Wechsel auf …“ (keine eigene 0-Minuten-Zeile, sondern ein Hinweis am nächsten Schritt; die Programmstruktur bleibt unverändert).
+- **Programm für heute** (Karte auf der Startseite): Länge = zuletzt genutzte freie Länge, gedeckelt durch das Tageslimit des nächsten Probespiels minus heute schon geübte Zeit, auf 5 Min. gerundet (mind. 10). Anzeige: heute gespielt, Rest bis zum Limit. Ist das Limit erreicht, fragt die App vor dem Erstellen nach (keine Sperre).
+- **Taper-Tag** (Vortag): höchstens 45 Min., keine Technik, nur „sichere“ und „probespielreife“ Stellen, nur ein Pflichtstück, Hinweis „Taper-Tag – bewusst wenig spielen“. **Probespieltag:** nur Einblasen und Technik, 20 Min.
+- Noch nicht enthalten (Schritt 5): Länge aus dem Kalender und der Vorschlag mit zwei Einheiten.
+
+**Prüfungen**
+- 271 Unit-Tests, darunter `tests/rotation.test.ts` (Plan/Modi, Gewichte, Repertoire nur aus dem Probespielprogramm, Summe exakt, Anteil wächst mit Nähe, Pflichtanteil, Instrumentbündelung, Taper-Tag, Probespieltag, Reroll/Tauschen, Simulation über 27 Tage mit festen Seeds: jede Stelle mindestens 3-mal, „neu“ und „unsicher“ deutlich öfter als „probespielreif“) und E2E `rotation.spec.ts` (Programm für heute, Taper-Tag).

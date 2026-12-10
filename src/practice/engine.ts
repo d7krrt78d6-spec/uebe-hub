@@ -10,6 +10,8 @@ export interface PracticeStep {
   exerciseId?: string;
   plannedMin: number;
   phase?: Phase;
+  /** Audition preparation: instrument for this piece (shown as a change hint). */
+  instrument?: string;
 }
 
 export interface StepResult {

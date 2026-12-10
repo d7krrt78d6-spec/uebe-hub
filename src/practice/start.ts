@@ -11,7 +11,7 @@ export function stepsFromProgram(program: Program): PracticeStep[] {
   return program.items.map((it) =>
     it.type === "pause"
       ? { kind: "pause", plannedMin: it.durationMin }
-      : { kind: "exercise", exerciseId: it.exerciseId, plannedMin: it.durationMin, phase: it.phase },
+      : { kind: "exercise", exerciseId: it.exerciseId, plannedMin: it.durationMin, phase: it.phase, ...(it.instrument ? { instrument: it.instrument } : {}) },
   );
 }
 
