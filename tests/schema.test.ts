@@ -10,8 +10,8 @@ const V1 = {
   programs: "id, saved", sessions: "id, startedAt", settings: "id",
 };
 
-describe("schema migration to version 3 (app 1.1)", () => {
-  it("is at schema 3", () => expect(SCHEMA_VERSION).toBe(3));
+describe("schema migrations up to the current version", () => {
+  it("is at schema 4", () => expect(SCHEMA_VERSION).toBe(4));
 
   it("v2 database: existing sources get shareable = false, nothing else is lost, annotations table exists", async () => {
     const name = `mig-${uuid()}`;
@@ -25,7 +25,7 @@ describe("schema migration to version 3 (app 1.1)", () => {
 
     const db = new UebeHubDB(name);
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
     const sources = await db.sources.orderBy("id").toArray();
     expect(sources.map((s) => [s.id, s.title, s.shareable])).toEqual([["a", "A", false], ["b", "B", false]]);
     expect((await db.exercises.get("e"))!.practiceCount).toBe(2);

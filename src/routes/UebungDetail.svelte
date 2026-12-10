@@ -88,6 +88,9 @@
   <h2>Angaben</h2>
   <dl class="card facts">
     <div><dt>Quelle</dt><dd>{source ? source.title : "–"}</dd></div>
+    {#if e.composer || e.work}<div><dt>Werk</dt><dd>{[e.composer, e.work].filter(Boolean).join(": ")}</dd></div>{/if}
+    {#if e.passage}<div><dt>Abschnitt</dt><dd>{e.passage}</dd></div>{/if}
+    {#if e.defaultVoice || e.defaultInstrument}<div><dt>Stimme und Instrument</dt><dd>{[e.defaultVoice, e.defaultInstrument ? `in ${e.defaultInstrument}` : ""].filter(Boolean).join(" ")}</dd></div>{/if}
     <div><dt>Schwierigkeit</dt><dd>{"●".repeat(e.difficulty)}{"○".repeat(5 - e.difficulty)}</dd></div>
     <div><dt>Richtdauer</dt><dd>{e.durationMin} Min.{e.minDurationMin ? ` (mind. ${e.minDurationMin})` : ""}</dd></div>
     <div><dt>Tempo</dt><dd>{e.tempoCurrent ?? "–"} / {e.tempoTarget ?? "–"} BPM</dd></div>

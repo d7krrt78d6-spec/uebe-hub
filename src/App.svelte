@@ -8,12 +8,14 @@
   import Verlauf from "./routes/Verlauf.svelte";
   import Einstellungen from "./routes/Einstellungen.svelte";
   import Programm from "./routes/Programm.svelte";
+  import Probespiele from "./routes/Probespiele.svelte";
   import Ueben from "./routes/Ueben.svelte";
 
   const nav = [
     { path: "/", key: "", label: "Start", icon: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10" },
     { path: "/uebungen", key: "uebungen", label: "Übungen", icon: "M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zm11-2a3 3 0 11-6 0 3 3 0 016 0z" },
     { path: "/quellen", key: "quellen", label: "Quellen", icon: "M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 012-2h13" },
+    { path: "/probespiele", key: "probespiele", label: "Probespiele", icon: "M5 21V4M5 4h11l-2 4 2 4H5" },
     { path: "/verlauf", key: "verlauf", label: "Verlauf", icon: "M12 7v5l3 2M21 12a9 9 0 11-3-6.7M21 4v5h-5" },
     { path: "/einstellungen", key: "einstellungen", label: "Einstellungen", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2 1-2 3-2-.5a7 7 0 01-2 1.2L14 19h-4l-1-2.3a7 7 0 01-2-1.2L5 16l-2-3 2-1a7 7 0 010-2L3 9l2-3 2 .5a7 7 0 012-1.2L10 3h4l1 2.3a7 7 0 012 1.2L19 6l2 3-2 1a7 7 0 010 2z" },
   ];
@@ -56,6 +58,8 @@
       <Quellen />
     {:else if current === "verlauf"}
       <Verlauf />
+    {:else if current === "probespiele"}
+      <Probespiele />
     {:else if current === "ueben"}
       <Ueben />
     {:else if current === "programm"}

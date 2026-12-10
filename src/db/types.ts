@@ -92,6 +92,20 @@ export interface Exercise extends Base {
   metronome?: MetronomeSettings;
   /** Annotation layers shown while practising this exercise; unset = global setting (v1.1). */
   visibleLayers?: (0 | 1 | 2)[];
+  // v1.2: orchestral excerpts and audition pieces are normal exercises with these extra fields
+  composer?: string;
+  work?: string;
+  /** e.g. "2. Trp" */
+  defaultVoice?: string;
+  /** e.g. "B", "C", "Es", "Deutsche B" */
+  defaultInstrument?: string;
+  /** e.g. "4 T. vor 59 bis 6 T. nach 74" */
+  passage?: string;
+  /** How ready the piece is for an audition, global per exercise. */
+  readiness?: "new" | "shaky" | "solid" | "ready";
+  readinessUpdatedAt?: string;
+  /** Links to recordings (https only), opened externally. */
+  links?: { title: string; url: string }[];
 }
 
 export type ProgramItem =
@@ -113,6 +127,41 @@ export interface Program extends Base {
   warnings?: string[];
 }
 
+export interface AuditionItem {
+  /** The excerpt or required piece is an exercise in the database. */
+  exerciseId: string;
+  kind: "required" | "excerpt";
+  voice?: string;
+  instrument?: string;
+  passage?: string;
+  /** only for this audition */
+  note?: string;
+}
+
+export interface AuditionResult {
+  outcome: "won" | "final" | "round2" | "out" | "cancelled";
+  /** items that were actually asked for */
+  playedItemIds: string[];
+  notes?: string;
+}
+
+export interface Audition extends Base {
+  orchestra: string;
+  position?: string;
+  /** ISO date, YYYY-MM-DD */
+  date: string;
+  /** "10:00" */
+  time?: string;
+  location?: string;
+  status: "planned" | "done" | "cancelled";
+  /** programme in the order of the invitation */
+  items: AuditionItem[];
+  notes?: string;
+  result?: AuditionResult;
+  dailyPlayLimitMin: number;
+  dailyOffInstrumentLimitMin: number;
+}
+
 export interface SessionEntry {
   exerciseId: string;
   plannedMin: number;
@@ -120,6 +169,8 @@ export interface SessionEntry {
   done: boolean;
   tempo?: number;
   note?: string;
+  /** simulation result for this item (v1.2) */
+  result?: "clean" | "shaky" | "miss";
 }
 
 export interface Session extends Base {
@@ -131,6 +182,9 @@ export interface Session extends Base {
   entries: SessionEntry[];
   rating?: 1 | 2 | 3 | 4 | 5;
   note?: string;
+  /** v1.2: practice (default), audition simulation, or work without the instrument */
+  kind?: "practice" | "simulation" | "offInstrument";
+  auditionId?: string;
 }
 
 /** A pencil mark on a page (v1.1). Coordinates are normalised 0..1 relative to the page. */
@@ -181,4 +235,6 @@ export interface Settings extends Base {
   layersVisible: [boolean, boolean, boolean];
   annotationsVisible: boolean;
   fingerDrawing: boolean;
+  /** v1.2: the audition the generator and the start page focus on (default: the next one). */
+  activeAuditionId?: string;
 }

@@ -108,10 +108,13 @@ export async function planBackup(
   let programs = await db.programs.toArray();
   let sessions = await db.sessions.toArray();
   let annotations = await db.annotations.toArray();
+  const auditions = share ? [] : await db.auditions.toArray(); // auditions never go along when sharing
 
   if (share) {
     if (share.resetStats) {
-      exercises = exercises.map((e) => ({ ...e, practiceCount: 0, lastPracticedAt: undefined, tempoCurrent: undefined }));
+      exercises = exercises.map((e) => ({
+        ...e, practiceCount: 0, lastPracticedAt: undefined, tempoCurrent: undefined, readiness: undefined, readinessUpdatedAt: undefined,
+      }));
     }
     programs = share.includeTemplates ? programs.filter((p) => p.saved) : [];
     sessions = share.includeSessions ? sessions : [];
@@ -133,6 +136,7 @@ export async function planBackup(
     sessions,
     settings: share ? [] : [{ ...settings, lastBackupAt: now.toISOString() }],
     annotations,
+    auditions,
     ...(share ? { exportKind: "share" as const, pagesIncluded: share.sourceIdsWithImages } : {}),
   };
   const dataText = JSON.stringify(data, null, 1);

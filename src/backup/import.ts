@@ -180,11 +180,11 @@ export async function importBackup(db: UebeHubDB, inspected: InspectedBackup, op
   progress({ phase: "write", done: 0, total: 1 });
   await db.transaction(
     "rw",
-    [db.categories, db.sources, db.pages, db.pageImages, db.pageThumbs, db.exercises, db.programs, db.sessions, db.settings, db.practice, db.annotations],
+    [db.categories, db.sources, db.pages, db.pageImages, db.pageThumbs, db.exercises, db.programs, db.sessions, db.settings, db.practice, db.annotations, db.auditions],
     async () => {
       await Promise.all([
         db.categories.clear(), db.sources.clear(), db.pages.clear(), db.pageThumbs.clear(), db.exercises.clear(),
-        db.programs.clear(), db.sessions.clear(), db.practice.clear(), db.annotations.clear(),
+        db.programs.clear(), db.sessions.clear(), db.practice.clear(), db.annotations.clear(), db.auditions.clear(),
         // a share file carries no settings: the recipient keeps their own
         ...(isShare ? [] : [db.settings.clear()]),
       ]);
@@ -199,6 +199,7 @@ export async function importBackup(db: UebeHubDB, inspected: InspectedBackup, op
       await db.programs.bulkAdd(data.programs);
       await db.sessions.bulkAdd(data.sessions);
       await db.annotations.bulkAdd(data.annotations);
+      await db.auditions.bulkAdd(data.auditions);
       const restored = isShare ? undefined : data.settings[0];
       // merge with defaults so settings added in later versions get a value
       if (restored) await db.settings.put({ ...defaultSettings(), ...restored, id: "main", persistStatus: localSettings.persistStatus });

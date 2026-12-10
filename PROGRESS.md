@@ -204,3 +204,19 @@ Schema 3 ist für alle v1.1-Punkte vorbereitet (`sources.shareable`, `annotation
 - 216 Unit-Tests (Geometrie, Radierer, Lasso, Drehen und Zurückdrehen, Rückgängig mit Limit, Zeichen-Routing Pencil/Finger/Handballen, Ebenen-Sichtbarkeit, Datenbank, Kaskade, Drehung; 500 Striche à 100 Punkte in unter einer Sekunde) und der E2E-Test `annotations.spec.ts`: außerhalb des Bearbeitungsmodus entsteht nichts, Zeichnen, Ebenen, Radierer wirkt nur auf die aktive Ebene, Rückgängig und Wiederholen, Ebene aus- und einblenden, Textnotiz, Ausschnitt, Neuladen, Thumbnail-Symbol.
 
 **Noch auf dem iPad zu prüfen:** Pencil zeichnet, Finger zoomt, Handballen erzeugen keine Striche; Druckempfindlichkeit; flüssiges Zoomen und Blättern bei einer Seite mit 500 Strichen; Lesbarkeit der Farben im Dunkelmodus. Die Werkzeugleiste ist auf dem iPhone hoch und lässt wenig Platz für die Noten (nicht feinpoliert).
+
+## v1.2 Schritt 1: Probespiele und Programm (fertig, lokal; nicht veröffentlicht)
+
+Nach `ROADMAP-v1.2.md`, Reihenfolge Schritt 1: Datenmodell, Migration, Probespiele und Programm inkl. „Liste einfügen“. Die übrigen Schritte (2 Bereitschaft, 3 Rotation, 4 Simulation, 5 Kalender und Tagesvorschlag, 6 ohne Instrument, 7 Archiv) sind **offen**.
+
+**Umfang**
+- **Schema 4** (neue Tabelle `auditions`), Migration von 1.1-Datenbanken und 1.1-Backups. Das Datenmodell enthält schon alle Felder für die späteren Schritte (`Exercise`: `composer`, `work`, `defaultVoice`, `defaultInstrument`, `passage`, `readiness`, `readinessUpdatedAt`, `links`; `Session`: `kind`, `auditionId`, Eintrags-`result`; `Audition` mit Ergebnis und Limits; `Settings.activeAuditionId`).
+- **Bereich „Probespiele“** (Seitenleiste und Tab-Leiste): Liste anstehend und Archiv mit Countdown, Detailseite mit Angaben (Orchester, Position, Datum, Uhrzeit, Ort, Status, Tageslimits, Notizen), Programm sortierbar, je Stelle Art (Pflichtstück oder Orchesterstelle), Stimme, Instrument, Abschnitt und Notiz nur für dieses Probespiel, Hinweis „Noten fehlen“. Probespiel duplizieren, löschen, als aktiv wählen (Standard: das nächste anstehende).
+- **Stellen sind normale Übungen**: dieselbe Stelle in mehreren Probespielen verweist auf dieselbe Übung. Das Übungsformular hat die neuen Felder (Komponist, Werk, Abschnitt, Stimme, Instrument), die Übungsansicht zeigt sie.
+- **Liste einfügen:** `src/auditions/parse.ts` (rein) zerlegt Zeilen in Komponist, Werk, Abschnitt (Takte, Ziffern, Sätze), Stimme, Instrument (B, C, Es, D, Piccolo, Deutsche B) und Art. Der Abgleich sucht unscharf nach vorhandenen Übungen; bei anderer Stimme oder anderem Instrument wird **nicht** automatisch zugeordnet, sondern „neu anlegen“ vorgeschlagen. Die Vorschau lässt alles korrigieren, **vorher wird nichts angelegt**. Neue Stellen entstehen ohne Noten in „Orchesterstellen“ bzw. „Solo-Literatur“.
+- Backup enthält Probespiele; **der Teilen-Export enthält sie nie** (Übungsfelder wie Werk und Stimme gehen mit, `readiness` wird zurückgesetzt). Löscht man eine Übung, verschwindet sie aus allen Programmen.
+
+**Prüfungen**
+- 247 Unit-Tests (Parser mit realistischen Einladungszeilen, Abgleich, Probespiel-Funktionen, Datumsrechnung, Migration 3 zu 4, Backup-Roundtrip, Teilen-Export ohne Probespiele, 1.1-Backup importierbar), dazu der E2E-Test `probespiele.spec.ts` (Anlegen, Liste einfügen mit Vorschau, nichts vor der Bestätigung angelegt, dieselbe Stelle in zwei Probespielen = eine Übung).
+
+**Hinweis zum Parser:** Er ist bewusst heuristisch. Für echte Einladungen wären 5 bis 10 Originalzeilen hilfreich, um die Erkennung nachzuschärfen.

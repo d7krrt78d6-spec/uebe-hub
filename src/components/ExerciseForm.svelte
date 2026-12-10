@@ -179,6 +179,18 @@
       <label class="field"><span>Ziel-Tempo (BPM)</span><input type="number" inputmode="numeric" min="1" value={d.tempoTarget ?? ""} oninput={(e) => (d.tempoTarget = num(e.currentTarget.value))} /></label>
       <label class="field"><span>Aktuelles Tempo (BPM)</span><input type="number" inputmode="numeric" min="1" value={d.tempoCurrent ?? ""} oninput={(e) => (d.tempoCurrent = num(e.currentTarget.value))} /></label>
     </div>
+    <details class="field">
+      <summary>Stelle, Werk oder Pflichtstück (für Probespiele)</summary>
+      <div class="row3">
+        <label class="field"><span>Komponist</span><input bind:value={d.composer} /></label>
+        <label class="field"><span>Werk</span><input bind:value={d.work} /></label>
+      </div>
+      <label class="field"><span>Abschnitt</span><input bind:value={d.passage} placeholder="z. B. 4 T. vor 59 bis 6 T. nach 74" /></label>
+      <div class="row3">
+        <label class="field"><span>Stimme</span><input bind:value={d.defaultVoice} placeholder="z. B. 2. Trp" /></label>
+        <label class="field"><span>Instrument</span><input bind:value={d.defaultInstrument} placeholder="z. B. B, C, Es" /></label>
+      </div>
+    </details>
     <label class="field"><span>Übehinweise</span><textarea rows="3" bind:value={d.instructions} placeholder="z. B. in allen Tonarten, pp"></textarea></label>
     <label class="field"><span>Tags (mit Komma getrennt)</span><input bind:value={tagsText} placeholder="staccato, B-Dur" /></label>
     <div class="field">

@@ -32,6 +32,13 @@ describe("exercise drafts", () => {
     expect(c.instructions).toBeUndefined();
   });
 
+  it("empty excerpt fields are dropped, filled ones are trimmed", () => {
+    const c = cleanDraft(draft({ composer: "  Strauss ", work: " ", passage: "", defaultVoice: "2. Trp ", defaultInstrument: undefined }));
+    expect(c).toMatchObject({ composer: "Strauss", defaultVoice: "2. Trp" });
+    expect(c.work).toBeUndefined();
+    expect(c.passage).toBeUndefined();
+  });
+
   it("creates, updates and deletes (also from saved programs)", async () => {
     const ex = await createExercise(db, draft());
     expect(ex.practiceCount).toBe(0);

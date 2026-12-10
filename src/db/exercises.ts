@@ -24,6 +24,11 @@ export function cleanDraft<T extends ExerciseDraft>(d: T): T {
     tempoTarget: num(d.tempoTarget),
     tempoCurrent: num(d.tempoCurrent),
     instructions: d.instructions?.trim() || undefined,
+    composer: d.composer?.trim() || undefined,
+    work: d.work?.trim() || undefined,
+    passage: d.passage?.trim() || undefined,
+    defaultVoice: d.defaultVoice?.trim() || undefined,
+    defaultInstrument: d.defaultInstrument?.trim() || undefined,
     tags: [...new Set(d.tags.map((t) => t.trim()).filter(Boolean))],
   };
 }
@@ -49,8 +54,11 @@ export async function updateExercise(db: UebeHubDB, id: string, draft: ExerciseD
 
 /** Deletes an exercise and removes it from saved programs (history keeps its entry). */
 export async function deleteExercise(db: UebeHubDB, id: string): Promise<void> {
-  await db.transaction("rw", db.exercises, db.programs, async () => {
+  await db.transaction("rw", db.exercises, db.programs, db.auditions, async () => {
     await db.exercises.delete(id);
+    for (const a of await db.auditions.filter((x) => x.items.some((i) => i.exerciseId === id)).toArray()) {
+      await db.auditions.update(a.id, { items: a.items.filter((i) => i.exerciseId !== id), updatedAt: nowIso() });
+    }
     const programs = await db.programs.filter((p) => p.items.some((i) => i.type === "exercise" && i.exerciseId === id)).toArray();
     for (const p of programs) {
       await db.programs.update(p.id, {
