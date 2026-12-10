@@ -147,6 +147,9 @@ export interface AuditionResult {
   /** items that were actually asked for */
   playedItemIds: string[];
   notes?: string;
+  /** readiness of the programme pieces when the result was entered (the level itself stays global) */
+  readinessAtDate?: Record<string, "new" | "shaky" | "solid" | "ready">;
+  decidedAt?: string;
 }
 
 /** An imported calendar file (v1.2). Only its time blocks and titles are stored. */

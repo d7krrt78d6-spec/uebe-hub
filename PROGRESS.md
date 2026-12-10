@@ -291,3 +291,19 @@ Nach `ROADMAP-v1.2.md`, Reihenfolge Schritt 1: Datenmodell, Migration, Probespie
 **Prüfungen**
 - 324 Unit-Tests (`tests/offinstrument.test.ts`: Timer, Neuladen, Budgets getrennt je Tag, Statistik, Vorschlag, https-Links, Löschen ohne Statistikänderung, Teilen-Export) und E2E `ohne-instrument.spec.ts` (Link nur mit https, Lauf mit Neuladen, Speichern, Budgets, Verlauf).
 - Nicht geprüft: iPad (Signal am Ende, Noten im Vollbild, Links in neuem Tab).
+
+## v1.2 Schritt 7: Archiv nach dem Probespiel (fertig, lokal; nicht veröffentlicht)
+
+**Umfang**
+- **Nach dem Termin** fragt die Startseite („… ist vorbei. Wie ist es gelaufen?“, mit „Später“ für diese App-Sitzung), in der Probespiel-Liste steht „Ergebnis fehlt“. Im Probespiel gibt es den Abschnitt **Ergebnis** (sobald der Termin vorbei ist): Ausgang (Weiter zur 2. Runde / Finale / Gewonnen / Ausgeschieden / Abgesagt), **welche Stellen verlangt wurden**, Notizen (Rückmeldung der Kommission, eigene Eindrücke). Bearbeiten und Entfernen jederzeit möglich.
+- Speichern setzt den Status auf **abgeschlossen** („Abgesagt“ setzt abgesagt). Das Probespiel bleibt im Archiv der Liste lesbar, mit Ausgang.
+- **Bereitschaftsstände bleiben erhalten** und gelten für das nächste Probespiel. Beim Speichern wird eine **Momentaufnahme der Stände am Termin** im Ergebnis abgelegt; später geänderte Stände ändern sie nicht. In der Programmliste steht je Stelle „verlangt / nicht verlangt · am Termin: …“.
+- **Karte „Vorbereitung“:** Spielzeit gesamt (Üben und Simulationen von der Anlage bis zum Termin), davon an den Stellen des Programms, Anzahl Simulationen, Zeit ohne Instrument, Stand am Termin.
+- **„Wie oft verlangt“** (Probespiele-Seite): einfache Liste über alle Probespiele mit Ergebnis (abgesagte zählen nicht), häufigste zuerst, mit „n× von m“.
+- Backup enthält Ergebnis und Momentaufnahme (optionale Felder, keine Migration nötig), der Teilen-Export nie.
+
+**Prüfungen**
+- 331 Unit-Tests (`tests/archive.test.ts`: wann gefragt wird, Status, Momentaufnahme, Vorbereitungsstatistik, „wie oft verlangt“, Datenbank) und E2E `archiv.spec.ts` (Frage nach dem Termin, Später, Ergebnis eintragen, Momentaufnahme bleibt bei späteren Änderungen, Archiv und Liste).
+
+## v1.2 insgesamt
+Alle sieben Schritte sind umgesetzt (Schritt 1 bis 3 sind veröffentlicht, 4 bis 7 liegen lokal bzw. werden mit dem nächsten Push veröffentlicht). Auf dem iPad ungeprüft: Simulation (Noten im Vollbild, Signale), Kalender-Import mit echten Dienstplan-Dateien, Ohne-Instrument-Lauf, Ergebnisabfrage.

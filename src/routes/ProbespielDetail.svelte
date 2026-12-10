@@ -1,7 +1,7 @@
 <script lang="ts">
   import { db } from "../db/db";
   import {
-    activeAudition, addItems, applyPastedRows, daysUntil, deleteAudition, duplicateAudition, itemFromExercise, moveInList, setActiveAudition,
+    activeAudition, addItems, applyPastedRows, clearResult, daysUntil, deleteAudition, saveResult, duplicateAudition, itemFromExercise, moveInList, setActiveAudition,
     setReadiness, updateAudition, type PasteRow,
   } from "../db/auditions";
   import type { Audition, AuditionItem, Category, Exercise, Session } from "../db/types";
@@ -12,6 +12,7 @@
   import ReadinessPicker from "../components/ReadinessPicker.svelte";
   import { startSingle } from "../practice/start";
   import { dayBudgets } from "../offinstrument/logic";
+  import { OUTCOMES, OUTCOME_LABEL, makeResult, prepStats, type Outcome } from "../auditions/archive";
   import { daysSince } from "../lib/exerciseQuery";
   import { app } from "../lib/app.svelte";
   import { live } from "../lib/live.svelte";
@@ -39,6 +40,28 @@
 
   const sessions = live<Session[]>(() => db.sessions.toArray(), []);
   const budgets = $derived(dayBudgets(sessions.value, new Date()));
+
+  // result of the audition (after the date) and archive statistics
+  const past = $derived(!!a && (a.status !== "planned" || days < 0));
+  const stats = $derived(a && past ? prepStats(a, sessions.value, exById) : undefined);
+  let editingResult = $state(false);
+  let outcome = $state<Outcome>("round2");
+  let asked = $state<string[]>([]);
+  let resultNotes = $state("");
+  function openResult() {
+    outcome = a?.result?.outcome ?? "round2";
+    asked = [...(a?.result?.playedItemIds ?? [])];
+    resultNotes = a?.result?.notes ?? "";
+    editingResult = true;
+  }
+  const toggleAsked = (id: string) => (asked = asked.includes(id) ? asked.filter((x) => x !== id) : [...asked, id]);
+  async function submitResult() {
+    if (!a) return;
+    await saveResult(db, a.id, makeResult(a, exById, { outcome, playedItemIds: asked, notes: resultNotes }, new Date()));
+    editingResult = false;
+  }
+  const askedSet = $derived(new Set(a?.result?.playedItemIds ?? []));
+  const snapshotName = (id: string) => (a?.result?.readinessAtDate?.[id] ? levelName(a.result.readinessAtDate[id], names) : undefined);
   const sims = $derived(sessions.value.filter((s) => s.kind === "simulation" && s.auditionId === id).sort((x, y) => y.startedAt.localeCompare(x.startedAt)));
   const resultCount = (s: Session) => ({
     clean: s.entries.filter((e) => e.result === "clean").length, shaky: s.entries.filter((e) => e.result === "shaky").length, miss: s.entries.filter((e) => e.result === "miss").length,
@@ -168,6 +191,65 @@
     </section>
   {/if}
 
+  {#if past}
+    <section class="card result" aria-label="Ergebnis">
+      <strong>Ergebnis</strong>
+      {#if a.result && !editingResult}
+        <p><span class="badge">{OUTCOME_LABEL[a.result.outcome]}</span></p>
+        {#if a.result.playedItemIds.length}
+          <p class="muted small">Verlangt wurden: {a.result.playedItemIds.map((id) => exById.get(id)?.title ?? "(gelöscht)").join(", ")}</p>
+        {/if}
+        {#if a.result.notes}<p class="pre">{a.result.notes}</p>{/if}
+        <div class="actions">
+          <button onclick={openResult}>Bearbeiten</button>
+          <button class="danger" onclick={() => clearResult(db, a.id)}>Ergebnis entfernen</button>
+        </div>
+      {:else if editingResult || !a.result}
+        {#if !editingResult}
+          <p class="muted">Der Termin ist vorbei. Wie ist es gelaufen?</p>
+          <button class="primary" onclick={openResult}>Ergebnis eintragen</button>
+        {:else}
+          <form class="resform" onsubmit={(e) => { e.preventDefault(); void submitResult(); }}>
+            <div class="chips" role="group" aria-label="Ausgang">
+              {#each OUTCOMES as o (o)}
+                <button type="button" class="chip" class:on={outcome === o} aria-pressed={outcome === o} onclick={() => (outcome = o)}>{OUTCOME_LABEL[o]}</button>
+              {/each}
+            </div>
+            {#if a.items.length}
+              <fieldset>
+                <legend>Welche Stellen wurden verlangt?</legend>
+                {#each a.items as it (it.exerciseId)}
+                  <label class="check"><input type="checkbox" checked={asked.includes(it.exerciseId)} onchange={() => toggleAsked(it.exerciseId)} /> {exById.get(it.exerciseId)?.title ?? "(gelöscht)"}{it.passage ? ` · ${it.passage}` : ""}</label>
+                {/each}
+              </fieldset>
+            {/if}
+            <label class="notebox">Notizen (Rückmeldung der Kommission, eigene Eindrücke)
+              <textarea rows="4" bind:value={resultNotes}></textarea>
+            </label>
+            <div class="actions">
+              <button class="primary" type="submit">Speichern</button>
+              <button type="button" onclick={() => (editingResult = false)}>Abbrechen</button>
+            </div>
+          </form>
+        {/if}
+      {/if}
+    </section>
+  {/if}
+
+  {#if stats}
+    <section class="card" aria-label="Vorbereitung">
+      <strong>Vorbereitung</strong>
+      <ul class="prep">
+        <li><span>Spielzeit gesamt</span><strong>{stats.playedMin} Min.</strong></li>
+        <li><span>davon an den Stellen des Programms</span><strong>{stats.piecesMin} Min.</strong></li>
+        <li><span>Simulationen</span><strong>{stats.simulations}</strong></li>
+        <li><span>Ohne Instrument</span><strong>{stats.offInstrumentMin} Min.</strong></li>
+      </ul>
+      <p class="muted small">{stats.levelsFromSnapshot ? "Stand am Termin" : "Aktueller Stand"}:
+        {LEVELS.map((l) => `${levelName(l, names)} ${stats.levels[l]}`).join(" · ")}</p>
+    </section>
+  {/if}
+
   {#if sims.length}
     <section class="card" aria-label="Simulationen">
       <strong>Simulationen ({sims.length})</strong>
@@ -225,6 +307,9 @@
               {it.kind === "required" ? "Pflichtstück" : "Orchesterstelle"}{it.voice ? ` · ${it.voice}` : ""}{it.instrument ? ` · ${it.instrument}` : ""}
               · {lastText(e)}{e?.tempoCurrent ? ` · ${e.tempoCurrent} BPM` : ""}
             </span>
+            {#if a.result}
+              <span class="small">{askedSet.has(it.exerciseId) ? "verlangt" : "nicht verlangt"}{snapshotName(it.exerciseId) ? ` · am Termin: ${snapshotName(it.exerciseId)}` : ""}</span>
+            {/if}
             {#if warnByItem[i]?.length}
               <span class="small warn">{warnByItem[i].map(warningText).join(" · ")}</span>
             {/if}
@@ -266,6 +351,17 @@
 
 <style>
   .btn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border-radius: 12px; text-decoration: none; border: 1px solid var(--accent); background: var(--surface); color: inherit; }
+  .result .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+  .chip { border-radius: 999px; border: 2px solid var(--accent); background: transparent; }
+  .chip.on { background: var(--accent); color: var(--accent-text); }
+  .badge { background: var(--accent); color: var(--accent-text); border-radius: 999px; padding: .1rem .7rem; font-weight: 600; }
+  .resform { display: grid; gap: .7rem; }
+  .resform fieldset { border: 1px solid var(--border); border-radius: 10px; }
+  .check { display: flex; align-items: center; gap: .6rem; min-height: var(--tap); }
+  .notebox { display: grid; gap: .3rem; }
+  .pre { white-space: pre-wrap; }
+  .prep { list-style: none; margin: .4rem 0; padding: 0; display: grid; gap: .2rem; }
+  .prep li { display: flex; justify-content: space-between; gap: 1rem; }
   .mini { min-width: 44px; padding: 0; justify-content: center; }
   .budgets { margin: .2rem 0 .5rem; }
   .simlist { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .3rem; }

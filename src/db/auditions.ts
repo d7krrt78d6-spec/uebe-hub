@@ -1,6 +1,6 @@
 import type { UebeHubDB } from "./db";
 import { createExercise, emptyDraft } from "./exercises";
-import type { Audition, AuditionItem, Category, Exercise } from "./types";
+import type { Audition, AuditionItem, AuditionResult, Category, Exercise } from "./types";
 import { makeTitle, type ParsedLine } from "../auditions/parse";
 import { nowIso, uuid } from "../lib/id";
 import { loadSettings, saveSettings } from "./settings";
@@ -157,4 +157,13 @@ export async function exercisesInAuditions(db: UebeHubDB): Promise<Set<string>> 
   const out = new Set<string>();
   for (const a of await db.auditions.toArray()) if (a.status === "planned") for (const i of a.items) out.add(i.exerciseId);
   return out;
+}
+
+/** Stores the result of an audition and sets its status (done, or cancelled). The readiness levels stay as they are. */
+export async function saveResult(db: UebeHubDB, id: string, result: AuditionResult): Promise<void> {
+  await updateAudition(db, id, { result, status: result.outcome === "cancelled" ? "cancelled" : "done" });
+}
+
+export async function clearResult(db: UebeHubDB, id: string): Promise<void> {
+  await db.auditions.update(id, { result: undefined, updatedAt: nowIso() });
 }

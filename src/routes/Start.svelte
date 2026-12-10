@@ -16,6 +16,7 @@
   import type { Audition } from "../db/types";
   import { isoDate } from "../db/auditions";
   import { dayBudgets } from "../offinstrument/logic";
+  import { awaitingResult } from "../auditions/archive";
   import { nearestUpcoming, planFor, todaySuggestion as suggest } from "../generator/audition";
   import { dayAvailability, importAgeDays, rulesFromSettings } from "../calendar/availability";
   import type { CalendarBlock, CalendarSource } from "../db/types";
@@ -57,6 +58,14 @@
       ? suggest({ mode: plan.mode, lastLengthMin: app.settings?.lastCustomLengthMin ?? 45, limitMin: nearest.dailyPlayLimitMin, playedTodayMin: playedToday, day: todayDay })
       : undefined,
   );
+
+  // after the date the app asks for the result (until it is entered; "Später" hides it for this app session)
+  let laterIds = $state<string[]>(JSON.parse(sessionStorage.getItem("uebe-hub.resultLater") ?? "[]"));
+  const asking = $derived(awaitingResult(auditions.value, new Date()).filter((a) => !laterIds.includes(a.id))[0]);
+  function later(id: string) {
+    laterIds = [...laterIds, id];
+    sessionStorage.setItem("uebe-hub.resultLater", JSON.stringify(laterIds));
+  }
 
   let focus = $state<string[]>([]);
   let phases = $state<Phase[]>([...PHASE_ORDER]);
@@ -166,6 +175,16 @@
     <span class="muted small">Heute: gespielt {budgets.playedMin} von {audition.dailyPlayLimitMin} Min. · ohne Instrument {budgets.offMin} von {audition.dailyOffInstrumentLimitMin} Min.</span>
     <span class="meter" aria-hidden="true"><span style:width={`${audition.items.length ? (auditionProgress.ready / audition.items.length) * 100 : 0}%`}></span></span>
   </a>
+{/if}
+
+{#if asking}
+  <div class="notice resume" role="status">
+    <span>Das Probespiel „{asking.orchestra}“ ({new Date(`${asking.date}T12:00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}) ist vorbei. Wie ist es gelaufen?</span>
+    <span class="rbtns">
+      <a class="btn primary" href={`#/probespiele/${asking.id}`}>Ergebnis eintragen</a>
+      <button onclick={() => later(asking.id)}>Später</button>
+    </span>
+  </div>
 {/if}
 
 {#if importAge !== undefined && importAge >= 7}

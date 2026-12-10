@@ -7,6 +7,8 @@
   import { navigate, router, segments } from "../lib/router.svelte";
   import ProbespielDetail from "./ProbespielDetail.svelte";
   import WeekView from "../components/WeekView.svelte";
+  import { OUTCOME_LABEL, awaitingResult, requestedStats } from "../auditions/archive";
+  import type { Exercise } from "../db/types";
 
   const id = $derived(segments(router.path)[1]);
   const auditions = live<Audition[]>(() => db.auditions.toArray(), []);
@@ -17,6 +19,9 @@
   let date = $state(isoDate(new Date(Date.now() + 28 * 86_400_000)));
   let time = $state("");
 
+  const exercises = live<Exercise[]>(() => db.exercises.toArray(), []);
+  const titleOf = (id: string) => exercises.value.find((e) => e.id === id)?.title ?? "(gelöscht)";
+  const requested = $derived(requestedStats(auditions.value));
   const now = new Date();
   const upcoming = $derived(sortByDate(auditions.value.filter((a) => a.status === "planned")));
   const archive = $derived(sortByDate(auditions.value.filter((a) => a.status !== "planned")).reverse());
@@ -72,6 +77,7 @@
           <span class="right">
             {#if active?.id === a.id}<span class="badge">aktiv</span>{/if}
             <strong>{countdown(a)}</strong>
+            {#if awaitingResult([a], now).length}<span class="badge warn">Ergebnis fehlt</span>{/if}
             <span class="muted small">{a.items.length} {a.items.length === 1 ? "Stelle" : "Stellen"}</span>
           </span>
         </a>
@@ -86,15 +92,30 @@
         <li>
           <a class="card item" href={`#/probespiele/${a.id}`}>
             <span class="info"><strong>{a.orchestra}{a.position ? ` · ${a.position}` : ""}</strong><span class="muted">{fmt(a.date)}</span></span>
-            <span class="right"><span class="muted">{statusLabel[a.status]}</span><span class="muted small">{a.items.length} Stellen</span></span>
+            <span class="right"><span class="muted">{a.result ? OUTCOME_LABEL[a.result.outcome] : statusLabel[a.status]}</span><span class="muted small">{a.items.length} Stellen</span></span>
           </a>
         </li>
       {/each}
     </ul>
   {/if}
+
+  {#if requested.rows.length}
+    <h2>Wie oft verlangt</h2>
+    <div class="card" aria-label="Wie oft verlangt">
+      <p class="muted small">Über {requested.auditions} {requested.auditions === 1 ? "Probespiel" : "Probespiele"} mit Ergebnis. Hilft beim Gewichten der nächsten Vorbereitung.</p>
+      <ul class="req">
+        {#each requested.rows as r (r.exerciseId)}
+          <li><a href={`#/uebungen/${r.exerciseId}`}>{titleOf(r.exerciseId)}</a><span class="muted">{r.count}× von {r.of}</span></li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
 {/if}
 
 <style>
+  .req { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .3rem; }
+  .req li { display: flex; justify-content: space-between; gap: 1rem; }
+  .badge.warn { background: var(--danger); }
   .actions { margin: 1rem 0; }
   .create { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
   .create input { flex: 1 1 160px; min-height: var(--tap); padding: 0 .7rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
