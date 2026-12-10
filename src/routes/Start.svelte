@@ -15,6 +15,7 @@
   import { progress, summaryText } from "../auditions/readiness";
   import type { Audition } from "../db/types";
   import { isoDate } from "../db/auditions";
+  import { dayBudgets } from "../offinstrument/logic";
   import { nearestUpcoming, planFor, todaySuggestion as suggest } from "../generator/audition";
   import { dayAvailability, importAgeDays, rulesFromSettings } from "../calendar/availability";
   import type { CalendarBlock, CalendarSource } from "../db/types";
@@ -41,9 +42,8 @@
   const prepPlan = $derived(prepOff ? undefined : plan);
   const nearest = $derived(nearestUpcoming(auditions.value, new Date()));
   const today = $derived(isoDate(new Date()));
-  const playedToday = $derived(
-    sessions.value.filter((s) => s.kind !== "offInstrument" && isoDate(new Date(s.startedAt)) === today).reduce((a, s) => a + s.actualMin, 0),
-  );
+  const budgets = $derived(dayBudgets(sessions.value, new Date()));
+  const playedToday = $derived(budgets.playedMin);
   const calendars = live<CalendarSource[]>(() => db.calendars.toArray(), []);
   const calBlocks = live<CalendarBlock[]>(() => db.calendarBlocks.toArray(), []);
   const importAge = $derived(importAgeDays(calendars.value, new Date()));
@@ -163,6 +163,7 @@
       <strong>{audition.orchestra}{audition.position ? ` · ${audition.position}` : ""}</strong>
       <span class="muted">{auditionDays === 0 ? "heute" : auditionDays === 1 ? "morgen" : `noch ${auditionDays} Tage`} · {summaryText(audition, auditionProgress)}</span>
     </span>
+    <span class="muted small">Heute: gespielt {budgets.playedMin} von {audition.dailyPlayLimitMin} Min. · ohne Instrument {budgets.offMin} von {audition.dailyOffInstrumentLimitMin} Min.</span>
     <span class="meter" aria-hidden="true"><span style:width={`${audition.items.length ? (auditionProgress.ready / audition.items.length) * 100 : 0}%`}></span></span>
   </a>
 {/if}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { db } from "../db/db";
-  import { deleteExercise, setFlag } from "../db/exercises";
+  import { deleteExercise, setFlag, setLinks } from "../db/exercises";
+  import { cleanLink } from "../offinstrument/logic";
   import type { Category, Exercise, Session, Source } from "../db/types";
   import ReadinessPicker from "../components/ReadinessPicker.svelte";
   import ScoreViewer from "../components/ScoreViewer.svelte";
@@ -11,6 +12,9 @@
   import { startSingle } from "../practice/start";
 
   let { id }: { id: string } = $props();
+  let linkTitle = $state("");
+  let linkUrl = $state("");
+  let linkError = $state("");
 
   const phaseLabel = { warmup: "Einblasen", technique: "Technik", repertoire: "Repertoire", cooldown: "Cool-down" } as const;
 
@@ -94,6 +98,27 @@
     {#if e.readinessUpdatedAt}<p class="muted small">Zuletzt gesetzt am {fmt(e.readinessUpdatedAt)}. Gilt für alle Probespiele.</p>{/if}
   </div>
 
+  <h2>Aufnahmen und ohne Instrument</h2>
+  <div class="card">
+    {#if e.links?.length}
+      <ul class="linklist">
+        {#each e.links as l, i (l.url)}
+          <li>
+            <a href={l.url} target="_blank" rel="noopener noreferrer">♪ {l.title}</a>
+            <button class="danger" aria-label={`${l.title} entfernen`} onclick={() => setLinks(db, id, e.links!.filter((_, k) => k !== i))}>×</button>
+          </li>
+        {/each}
+      </ul>
+    {:else}<p class="muted small">Noch keine Links zu Aufnahmen. Sie öffnen sich außerhalb der App (Spotify, YouTube, Naxos …).</p>{/if}
+    <form class="linkform" onsubmit={(ev) => { ev.preventDefault(); const l = cleanLink(linkTitle, linkUrl); if (!l) { linkError = "Bitte einen Link mit https:// angeben."; return; } linkError = ""; void setLinks(db, id, [...(e.links ?? []), l]); linkTitle = ""; linkUrl = ""; }}>
+      <input bind:value={linkTitle} placeholder="Titel (z. B. Berliner Philharmoniker)" aria-label="Titel des Links" />
+      <input bind:value={linkUrl} placeholder="https://…" inputmode="url" aria-label="Adresse des Links" />
+      <button type="submit">Link speichern</button>
+    </form>
+    {#if linkError}<p class="notice small" role="alert">{linkError}</p>{/if}
+    <p><a class="btn" href={`#/ohne-instrument?ex=${id}`}>Ohne Instrument arbeiten</a></p>
+  </div>
+
   <h2>Angaben</h2>
   <dl class="card facts">
     <div><dt>Quelle</dt><dd>{source ? source.title : "–"}</dd></div>
@@ -142,6 +167,11 @@
 {/if}
 
 <style>
+  .linklist { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .3rem; }
+  .linklist li { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+  .linkform { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .linkform input { flex: 1 1 200px; min-height: var(--tap); padding: 0 .7rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
+  .btn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border-radius: 12px; text-decoration: none; border: 1px solid var(--accent); color: inherit; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   .star { font-size: 1.5rem; background: transparent; border: none; }
   .star.on { color: #d9a321; }

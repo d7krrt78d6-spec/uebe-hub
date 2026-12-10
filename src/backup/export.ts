@@ -119,7 +119,8 @@ export async function planBackup(
       }));
     }
     programs = share.includeTemplates ? programs.filter((p) => p.saved) : [];
-    sessions = share.includeSessions ? sessions : [];
+    // work without the instrument and audition simulations are personal preparation and never go along
+    sessions = share.includeSessions ? sessions.filter((x) => x.kind !== "offInstrument" && x.kind !== "simulation") : [];
     const layers = new Set(share.annotationLayers);
     annotations = annotations.filter((a) => layers.has(a.layer) && imagePageIds.has(a.pageId));
   }

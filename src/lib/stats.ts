@@ -31,12 +31,17 @@ export function sessionsInWeek(sessions: readonly Session[], weekStart: Date): S
   });
 }
 
+/** Playing time of the week (work without the instrument is counted separately, see `weekOffMinutes`). */
 export const weekMinutes = (sessions: readonly Session[], weekStart: Date): number =>
-  sessionsInWeek(sessions, weekStart).reduce((a, s) => a + s.actualMin, 0);
+  sessionsInWeek(sessions, weekStart).filter((s) => s.kind !== "offInstrument").reduce((a, s) => a + s.actualMin, 0);
 
-export function minutesPerDay(sessions: readonly Session[], weekStart: Date): { date: Date; minutes: number }[] {
+export const weekOffMinutes = (sessions: readonly Session[], weekStart: Date): number =>
+  sessionsInWeek(sessions, weekStart).filter((s) => s.kind === "offInstrument").reduce((a, s) => a + s.actualMin, 0);
+
+export function minutesPerDay(sessions: readonly Session[], weekStart: Date, off = false): { date: Date; minutes: number }[] {
   const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(weekStart, i), minutes: 0 }));
   for (const s of sessionsInWeek(sessions, weekStart)) {
+    if ((s.kind === "offInstrument") !== off) continue;
     const d = new Date(s.startedAt);
     const idx = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - weekStart.getTime()) / 86_400_000 + 0.5);
     if (days[idx]) days[idx].minutes += s.actualMin;
@@ -59,6 +64,7 @@ export function minutesPerCategory(
   const cat = new Map(categories.map((c) => [c.id, c]));
   const acc = new Map<string | null, CategoryMinutes>();
   for (const s of sessionsInWeek(sessions, weekStart)) {
+    if (s.kind === "offInstrument") continue;
     for (const entry of s.entries) {
       const c = cat.get(ex.get(entry.exerciseId)?.categoryIds[0] ?? "");
       const key = c?.id ?? null;

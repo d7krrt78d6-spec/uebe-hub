@@ -4,6 +4,7 @@
   import type { Exercise, Program, Session } from "../db/types";
   import { live } from "../lib/live.svelte";
   import { navigate } from "../lib/router.svelte";
+  import { ACTIVITY_LABEL } from "../offinstrument/logic";
 
   let { id }: { id: string } = $props();
 
@@ -33,7 +34,7 @@
 {:else if s}
   <h1>{fmt(s.startedAt)}</h1>
   <p class="muted">
-    {s.kind === "simulation" ? "Probespiel-Simulation" : s.plannedMin === 0 ? "Einzelübung" : template?.name ? `Vorlage „${template.name}“` : "Programm"}
+    {s.kind === "simulation" ? "Probespiel-Simulation" : s.kind === "offInstrument" ? `Ohne Instrument${s.activity ? `: ${ACTIVITY_LABEL[s.activity]}` : ""}` : s.plannedMin === 0 ? "Einzelübung" : template?.name ? `Vorlage „${template.name}“` : "Programm"}
     · {s.actualMin} Min.{s.plannedMin ? ` (geplant ${s.plannedMin})` : ""}
   </p>
   {#if s.rating}<p class="stars" aria-label={`Bewertung ${s.rating} von 5`}>{"★".repeat(s.rating)}{"☆".repeat(5 - s.rating)}</p>{/if}

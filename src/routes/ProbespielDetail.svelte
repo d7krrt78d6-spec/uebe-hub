@@ -11,6 +11,7 @@
   import { LEVELS, LEVEL_COLOR, levelName, levelOf, progress, sortedIndices, summaryText, warningText, warnings, type SortKey } from "../auditions/readiness";
   import ReadinessPicker from "../components/ReadinessPicker.svelte";
   import { startSingle } from "../practice/start";
+  import { dayBudgets } from "../offinstrument/logic";
   import { daysSince } from "../lib/exerciseQuery";
   import { app } from "../lib/app.svelte";
   import { live } from "../lib/live.svelte";
@@ -37,6 +38,7 @@
   let sort = $state<SortKey>("order");
 
   const sessions = live<Session[]>(() => db.sessions.toArray(), []);
+  const budgets = $derived(dayBudgets(sessions.value, new Date()));
   const sims = $derived(sessions.value.filter((s) => s.kind === "simulation" && s.auditionId === id).sort((x, y) => y.startedAt.localeCompare(x.startedAt)));
   const resultCount = (s: Session) => ({
     clean: s.entries.filter((e) => e.result === "clean").length, shaky: s.entries.filter((e) => e.result === "shaky").length, miss: s.entries.filter((e) => e.result === "miss").length,
@@ -115,6 +117,7 @@
       <button class:primary={!isActive} disabled={isActive} onclick={() => setActiveAudition(db, a.id)}>{isActive ? "Aktives Probespiel" : "Als aktiv verwenden"}</button>
     {/if}
     {#if a.items.length}<a class="btn" href={`#/simulation/${a.id}`}>Simulation starten</a>{/if}
+    <a class="btn" href={`#/ohne-instrument?audition=${a.id}`}>Ohne Instrument</a>
     <button onclick={duplicate}>Duplizieren</button>
     <button class="danger" onclick={remove}>Löschen</button>
   </div>
@@ -144,6 +147,7 @@
         <strong class="big">{summaryText(a, prog)}</strong>
         {#if a.status === "planned"}<span class="muted">{days >= 0 ? `noch ${days} ${days === 1 ? "Tag" : "Tage"}` : "Termin vorbei"}</span>{/if}
       </div>
+      <p class="muted small budgets">Heute: gespielt {budgets.playedMin} von {a.dailyPlayLimitMin} Min. · ohne Instrument {budgets.offMin} von {a.dailyOffInstrumentLimitMin} Min.</p>
       <div class="stack" role="img" aria-label={LEVELS.map((l) => `${levelName(l, names)}: ${prog.counts[l]}`).join(", ")}>
         {#each [...LEVELS].reverse() as l (l)}
           {#if prog.counts[l]}<span style:flex={prog.counts[l]} style:background={LEVEL_COLOR[l]}></span>{/if}
@@ -226,7 +230,8 @@
             {/if}
           </span>
           <span class="btns">
-            {#if e}<button onclick={() => practice(e)} aria-label="Jetzt üben" title="Jetzt üben">▶</button>{/if}
+            {#if e}<button onclick={() => practice(e)} aria-label="Jetzt üben" title="Jetzt üben">▶</button>
+              <a class="btn mini" href={`#/ohne-instrument?audition=${a.id}&ex=${e.id}`} aria-label="Ohne Instrument arbeiten" title="Ohne Instrument arbeiten">🎧</a>{/if}
             {#if sort === "order"}
               <button onclick={() => setItems(moveInList(a.items, i, i - 1))} disabled={i === 0} aria-label="Nach oben">↑</button>
               <button onclick={() => setItems(moveInList(a.items, i, i + 1))} disabled={i === a.items.length - 1} aria-label="Nach unten">↓</button>
@@ -261,6 +266,8 @@
 
 <style>
   .btn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border-radius: 12px; text-decoration: none; border: 1px solid var(--accent); background: var(--surface); color: inherit; }
+  .mini { min-width: 44px; padding: 0; justify-content: center; }
+  .budgets { margin: .2rem 0 .5rem; }
   .simlist { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .3rem; }
   .simlist li { display: flex; gap: .8rem; flex-wrap: wrap; }
   .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin: .8rem 0; }

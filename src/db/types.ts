@@ -214,6 +214,8 @@ export interface Session extends Base {
   /** v1.2: practice (default), audition simulation, or work without the instrument */
   kind?: "practice" | "simulation" | "offInstrument";
   auditionId?: string;
+  /** offInstrument only: study, listen, mental, visualize, other */
+  activity?: "study" | "listen" | "mental" | "visualize" | "other";
 }
 
 /** A pencil mark on a page (v1.1). Coordinates are normalised 0..1 relative to the page. */

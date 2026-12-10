@@ -11,6 +11,7 @@
   import Probespiele from "./routes/Probespiele.svelte";
   import Ueben from "./routes/Ueben.svelte";
   import Simulation from "./routes/Simulation.svelte";
+  import OhneInstrument from "./routes/OhneInstrument.svelte";
 
   const nav = [
     { path: "/", key: "", label: "Start", icon: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10" },
@@ -23,7 +24,7 @@
 
   // the simulation belongs to "Probespiele" in the navigation
   const current = $derived(section(router.path));
-  const navKey = $derived(current === "simulation" ? "probespiele" : current);
+  const navKey = $derived(current === "simulation" || current === "ohne-instrument" ? "probespiele" : current);
 
   onMount(() => {
     void initApp();
@@ -63,6 +64,8 @@
       <Verlauf />
     {:else if current === "probespiele"}
       <Probespiele />
+    {:else if current === "ohne-instrument"}
+      <OhneInstrument />
     {:else if current === "simulation"}
       {#key segments(router.path)[1]}<Simulation id={segments(router.path)[1] ?? ""} />{/key}
     {:else if current === "ueben"}

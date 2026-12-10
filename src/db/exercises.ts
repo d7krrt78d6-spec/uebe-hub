@@ -91,3 +91,8 @@ export async function createExercisesFromImport(db: UebeHubDB, sourceId: string,
   }
   return n;
 }
+
+/** Listening links of an exercise (https only, opened externally). */
+export async function setLinks(db: UebeHubDB, id: string, links: { title: string; url: string }[]): Promise<void> {
+  await db.exercises.update(id, { links: links.length ? links : undefined, updatedAt: nowIso() });
+}

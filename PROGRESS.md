@@ -275,3 +275,19 @@ Nach `ROADMAP-v1.2.md`, Reihenfolge Schritt 1: Datenmodell, Migration, Probespie
 **Prüfungen**
 - 311 Unit-Tests (`tests/ics.test.ts`: Zeitzonen und Zeitwechsel, Einzel-/Ganztagstermine, RRULE/EXDATE/COUNT/UNTIL/INTERVAL, Zeitwechsel in Serien, Überschreibungen, Horizont; `tests/calendar.test.ts`: freie Fenster, Puffer, Überlappungen, Mitternacht, Filter, ganztägig, „jetzt“, Tagesvorschlag, Import-Ersetzen, Backup und Teilen-Export, Altbackup) und E2E `kalender.spec.ts` (Import, Wochenansicht, Vorschlag aus dem Kalender, erneuter Import ersetzt).
 - Nicht geprüft: echte Dienstplan-Dateien (z. B. aus dem Kalender-Export des Orchesters), iPad-Dateiauswahl. Echte .ics-Dateien wären der wichtigste Test für den Parser.
+
+## v1.2 Schritt 6: Arbeit ohne Instrument (fertig, lokal; nicht veröffentlicht)
+
+**Umfang**
+- Neue Seite **„Ohne Instrument“** (`#/ohne-instrument`), erreichbar über den Button im Probespiel, über das Kopfhörer-Symbol an jeder Stelle und über die Übungsansicht. **Tätigkeit:** Partitur studieren, Aufnahmen hören, mentales Durchspielen, Visualisierung, Sonstiges. **Zeit:** Stoppuhr oder Countdown 10/15/20/30 Min. mit Signal am Ende; Pause/Weiter, „Fertig“, kurze Notiz, Speichern. Der Lauf überlebt ein Neuladen (Zeit bis zum letzten Herzschlag bleibt erhalten, Timer pausiert).
+- **Stellenvorschlag** (nur mit Probespiel): bevorzugt Stellen, die heute oder gestern gespielt wurden und „unsicher“ oder „sicher“ sind; ist das Spiel-Limit erreicht, zusätzlich schwache Stellen, die heute nicht mehr drankommen. Vorbelegt, abwählbar. Aus einer Stelle gestartet ist genau diese gewählt.
+- Während des Laufs: Auswahl der Stelle, **Noten mit Markierungen** (Vollbild-Viewer wie im Übe-Modus) und ihre **Hör-Links**.
+- **Hör-Links** pro Übung (Übungsansicht, „Aufnahmen und ohne Instrument“): Titel und Adresse, **nur https://**, öffnen extern in neuem Tab, keine Wiedergabe in der App.
+- **Eigenes Budget:** Die Zeit zählt gegen das Tageslimit „ohne Instrument“ des Probespiels, getrennt von der Spielzeit (Spielzeit = Üben und Simulationen). Beide Budgets stehen in der Bereitschafts-Karte des Probespiels und auf der Startkarte.
+- Gespeichert als `Session` mit `kind: "offInstrument"` und `activity`. Sie **verändert keine Übungsstatistik** (kein „zuletzt geübt“, kein Zähler; auch beim Löschen einer Einheit werden solche Einheiten nicht mitgerechnet).
+- **Verlauf:** Wochensumme und Tagesbalken zählen nur Spielzeit, „ohne Instrument“ erscheint als eigene Farbe (lila) im Tagesbalken und als eigene Zeile; in der Liste mit Tätigkeit. Kategorie-Statistik ohne diese Einheiten.
+- **Teilen-Export:** enthält Einheiten ohne Instrument und Simulationen nie (auch nicht mit „Einheiten mitgeben“). Das Backup enthält alles.
+
+**Prüfungen**
+- 324 Unit-Tests (`tests/offinstrument.test.ts`: Timer, Neuladen, Budgets getrennt je Tag, Statistik, Vorschlag, https-Links, Löschen ohne Statistikänderung, Teilen-Export) und E2E `ohne-instrument.spec.ts` (Link nur mit https, Lauf mit Neuladen, Speichern, Budgets, Verlauf).
+- Nicht geprüft: iPad (Signal am Ende, Noten im Vollbild, Links in neuem Tab).

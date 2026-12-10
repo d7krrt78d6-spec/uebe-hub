@@ -3,8 +3,9 @@
   import type { Category, Exercise, Session } from "../db/types";
   import { live } from "../lib/live.svelte";
   import { router, segments } from "../lib/router.svelte";
-  import { addDays, isoWeek, minutesPerCategory, minutesPerDay, sessionsInWeek, startOfWeek, weekMinutes } from "../lib/stats";
+  import { addDays, isoWeek, minutesPerCategory, minutesPerDay, sessionsInWeek, startOfWeek, weekMinutes, weekOffMinutes } from "../lib/stats";
   import VerlaufDetail from "./VerlaufDetail.svelte";
+  import { ACTIVITY_LABEL } from "../offinstrument/logic";
 
   const id = $derived(segments(router.path)[1]);
 
@@ -18,14 +19,16 @@
   const cats = $derived(minutesPerCategory(sessions.value, exercises.value, categories.value, weekStart));
   const total = $derived(weekMinutes(sessions.value, weekStart));
   const count = $derived(sessionsInWeek(sessions.value, weekStart).length);
-  const maxDay = $derived(Math.max(1, ...days.map((d) => d.minutes)));
+  const offDays = $derived(minutesPerDay(sessions.value, weekStart, true));
+  const offTotal = $derived(weekOffMinutes(sessions.value, weekStart));
+  const maxDay = $derived(Math.max(1, ...days.map((d, i) => d.minutes + offDays[i].minutes)));
   const maxCat = $derived(Math.max(1, ...cats.map((c) => c.minutes)));
 
   const dayName = (d: Date) => d.toLocaleDateString("de-DE", { weekday: "short" });
   const range = $derived(`${weekStart.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} – ${addDays(weekStart, 6).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}`);
   const fmtDate = (iso: string) =>
     new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  const kind = (s: Session) => (s.kind === "simulation" ? "Simulation" : s.kind === "offInstrument" ? "Ohne Instrument" : s.plannedMin === 0 ? "Einzelübung" : "Programm");
+  const kind = (s: Session) => (s.kind === "simulation" ? "Simulation" : s.kind === "offInstrument" ? `Ohne Instrument${s.activity ? `: ${ACTIVITY_LABEL[s.activity]}` : ""}` : s.plannedMin === 0 ? "Einzelübung" : "Programm");
 </script>
 
 {#if id}
@@ -47,14 +50,19 @@
 
     <h2>Minuten pro Tag</h2>
     <div class="days" role="list">
-      {#each days as d (d.date.getTime())}
-        <div class="day" role="listitem" aria-label={`${dayName(d.date)}: ${d.minutes} Minuten`}>
-          <span class="val">{d.minutes || ""}</span>
-          <span class="col"><span class="fill" style:height={`${(d.minutes / maxDay) * 100}%`}></span></span>
+      {#each days as d, i (d.date.getTime())}
+        <div class="day" role="listitem" aria-label={`${dayName(d.date)}: ${d.minutes} Minuten, ohne Instrument ${offDays[i].minutes}`}>
+          <span class="val">{d.minutes + offDays[i].minutes || ""}</span>
+          <span class="col">
+            <span class="fill" style:height={`${(d.minutes / maxDay) * 100}%`}></span>
+            <span class="fill off" style:height={`${(offDays[i].minutes / maxDay) * 100}%`}></span>
+          </span>
           <span class="lbl">{dayName(d.date)}</span>
         </div>
       {/each}
     </div>
+
+    {#if offTotal}<p class="muted small"><i class="swatch"></i>Ohne Instrument: {offTotal} Min. diese Woche (in der Summe oben nicht enthalten)</p>{/if}
 
     <h2>Minuten pro Kategorie</h2>
     {#if cats.length}
@@ -106,7 +114,9 @@
   .sum strong { font-size: 2rem; }
   .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: .5rem; height: 150px; }
   .day { display: grid; grid-template-rows: 1.2rem 1fr 1.2rem; text-align: center; font-size: .85rem; min-width: 0; }
-  .col { display: flex; align-items: flex-end; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .col { display: flex; flex-direction: column-reverse; align-items: stretch; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .col .fill.off { background: #8e6bd8; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #8e6bd8; margin-right: .4rem; }
   .col .fill { display: block; width: 100%; background: var(--accent); min-height: 0; }
   .val { font-variant-numeric: tabular-nums; }
   .lbl { color: var(--text-muted); }
