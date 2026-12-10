@@ -30,6 +30,12 @@ export function defaultSettings(): Settings {
     annotationsVisible: true,
     fingerDrawing: false,
     readinessNames: ["Neu", "Unsicher", "Sicher", "Probespielreif"],
+    practiceFrom: "08:00",
+    practiceTo: "22:00",
+    bufferBeforeMin: 60,
+    bufferAfterMin: 30,
+    dutyFactor: 0.5,
+    ignoreWords: ["Übezeit"],
   };
 }
 

@@ -194,7 +194,7 @@ describe("auditions in backups and share files", () => {
     z.file("data.json", JSON.stringify(raw));
     const old = await z.generateAsync({ type: "blob" });
     const inspected = await inspectBackup(old);
-    expect(inspected.data.schemaVersion).toBe(4);
+    expect(inspected.data.schemaVersion).toBe(5);
     expect(inspected.data.auditions).toEqual([]);
     const other = new UebeHubDB(`test-${uuid()}`);
     await other.open();
@@ -219,7 +219,7 @@ describe("schema 3 -> 4", () => {
     old.close();
     const upgraded = new UebeHubDB(name);
     await upgraded.open();
-    expect(upgraded.verno).toBe(4);
+    expect(upgraded.verno).toBe(5);
     expect((await upgraded.exercises.get("e"))!.practiceCount).toBe(3);
     await upgraded.auditions.add({ id: "a", createdAt: "", updatedAt: "", orchestra: "O", date: "2026-12-01", status: "planned", items: [], dailyPlayLimitMin: 180, dailyOffInstrumentLimitMin: 120 });
     expect(await upgraded.auditions.where("status").equals("planned").count()).toBe(1);

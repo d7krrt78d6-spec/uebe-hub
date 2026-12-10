@@ -15,7 +15,9 @@
   import { progress, summaryText } from "../auditions/readiness";
   import type { Audition } from "../db/types";
   import { isoDate } from "../db/auditions";
-  import { nearestUpcoming, planFor, todayLength } from "../generator/audition";
+  import { nearestUpcoming, planFor, todaySuggestion as suggest } from "../generator/audition";
+  import { dayAvailability, importAgeDays, rulesFromSettings } from "../calendar/availability";
+  import type { CalendarBlock, CalendarSource } from "../db/types";
 
   const categories = live<Category[]>(() => db.categories.orderBy("order").filter((c) => !c.archived).toArray(), []);
   const exercises = live<Exercise[]>(() => db.exercises.toArray(), []);
@@ -42,8 +44,18 @@
   const playedToday = $derived(
     sessions.value.filter((s) => s.kind !== "offInstrument" && isoDate(new Date(s.startedAt)) === today).reduce((a, s) => a + s.actualMin, 0),
   );
+  const calendars = live<CalendarSource[]>(() => db.calendars.toArray(), []);
+  const calBlocks = live<CalendarBlock[]>(() => db.calendarBlocks.toArray(), []);
+  const importAge = $derived(importAgeDays(calendars.value, new Date()));
+  const todayDay = $derived(
+    nearest && calendars.value.length
+      ? dayAvailability(today, calBlocks.value, calendars.value, rulesFromSettings(app.settings), nearest.dailyPlayLimitMin, Date.now())
+      : undefined,
+  );
   const todaySuggestion = $derived(
-    plan && nearest ? todayLength(plan.mode, app.settings?.lastCustomLengthMin ?? 45, nearest.dailyPlayLimitMin, playedToday) : undefined,
+    plan && nearest
+      ? suggest({ mode: plan.mode, lastLengthMin: app.settings?.lastCustomLengthMin ?? 45, limitMin: nearest.dailyPlayLimitMin, playedTodayMin: playedToday, day: todayDay })
+      : undefined,
   );
 
   let focus = $state<string[]>([]);
@@ -91,11 +103,12 @@
   }
 
   /** "Programm für heute": today's suggestion with all four phases (taper day / audition day set their own). */
-  async function generateToday() {
+  async function generateToday(unit = 0) {
     if (!plan || !todaySuggestion) return;
+    const len = todaySuggestion.units[unit]?.lengthMin ?? todaySuggestion.units[0].lengthMin;
     if (todaySuggestion.limitReached && !confirm(`Das Tageslimit (${nearest?.dailyPlayLimitMin} Min.) ist schon erreicht. Trotzdem ein Programm erstellen?`)) return;
     const program = generateProgram(
-      { lengthMin: todaySuggestion.lengthMin, focusCategoryIds: [], pausesEnabled: pauses, audition: plan },
+      { lengthMin: len, focusCategoryIds: [], pausesEnabled: pauses, audition: plan },
       exercises.value, categories.value, new Date(), (Math.random() * 2 ** 32) >>> 0,
     );
     await saveDraft(db, program);
@@ -154,6 +167,12 @@
   </a>
 {/if}
 
+{#if importAge !== undefined && importAge >= 7}
+  <div class="notice" role="status">
+    Dein Dienstplan wurde vor {importAge} Tagen importiert. Importiere ihn unter <a href="#/einstellungen">Einstellungen</a> neu, falls er sich geändert hat.
+  </div>
+{/if}
+
 {#if plan && todaySuggestion}
   <div class="card today">
     <div>
@@ -165,9 +184,17 @@
         Heute gespielt: {playedToday} Min.
         {#if todaySuggestion.limitReached}· Tageslimit erreicht
         {:else}· Rest bis zum Limit: {todaySuggestion.remainingMin} Min.{/if}
+        {#if todaySuggestion.fromCalendar}· Länge aus dem Kalender{#if todayDay} (frei {todayDay.freeMin} Min., Dienst {todayDay.dutyMin} Min.){/if}{/if}
+        {#if todaySuggestion.noTime}· Laut Kalender bleibt heute kaum Zeit.{/if}
       </span>
     </div>
-    <button class="primary" onclick={generateToday}>{todaySuggestion.lengthMin} Min. erstellen</button>
+    <span class="units">
+      {#each todaySuggestion.units as u, i (i)}
+        <button class="primary" onclick={() => generateToday(i)}>
+          {todaySuggestion.units.length > 1 ? `${u.label}: ` : ""}{u.lengthMin} Min. erstellen
+        </button>
+      {/each}
+    </span>
   </div>
 {/if}
 
@@ -278,6 +305,7 @@
 <style>
   .today { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin: .6rem 0; }
   .today > div { display: grid; flex: 1 1 260px; }
+  .units { display: flex; gap: .6rem; flex-wrap: wrap; }
   .aud { display: grid; gap: .5rem; text-decoration: none; color: inherit; margin: .6rem 0; }
   .aud > span:first-child { display: grid; }
   .meter { height: 10px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }

@@ -6,6 +6,7 @@
   import { live } from "../lib/live.svelte";
   import { navigate, router, segments } from "../lib/router.svelte";
   import ProbespielDetail from "./ProbespielDetail.svelte";
+  import WeekView from "../components/WeekView.svelte";
 
   const id = $derived(segments(router.path)[1]);
   const auditions = live<Audition[]>(() => db.auditions.toArray(), []);
@@ -53,6 +54,8 @@
       <button class="primary" type="submit" disabled={!orchestra.trim() || !date}>Anlegen</button>
     </form>
   {/if}
+
+  <WeekView limitMin={active?.dailyPlayLimitMin ?? 180} />
 
   <h2>Anstehend</h2>
   {#if auditions.loaded && !upcoming.length}

@@ -149,6 +149,31 @@ export interface AuditionResult {
   notes?: string;
 }
 
+/** An imported calendar file (v1.2). Only its time blocks and titles are stored. */
+export interface CalendarSource extends Base {
+  name: string;
+  /** file name, used to replace the blocks on re-import */
+  fileName: string;
+  importedAt: string;
+  /** All-day events: "ignore" (e.g. holidays), "block" the day, or mark the day as "free". */
+  allDay: "ignore" | "block" | "free";
+  /** ISO dates of the first and last block */
+  from: string;
+  to: string;
+  eventCount: number;
+  blockCount: number;
+}
+
+export interface CalendarBlock {
+  id: string;
+  calendarId: string;
+  /** timed: ISO instant; all-day: "YYYY-MM-DD" */
+  start: string;
+  end: string;
+  title: string;
+  allDay: boolean;
+}
+
 export interface Audition extends Base {
   orchestra: string;
   position?: string;
@@ -243,4 +268,11 @@ export interface Settings extends Base {
   activeAuditionId?: string;
   /** Names of the four readiness levels (new, shaky, solid, ready). */
   readinessNames: [string, string, string, string];
+  // available practice time from the calendar (v1.2)
+  practiceFrom: string;
+  practiceTo: string;
+  bufferBeforeMin: number;
+  bufferAfterMin: number;
+  dutyFactor: number;
+  ignoreWords: string[];
 }

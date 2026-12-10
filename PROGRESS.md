@@ -260,3 +260,18 @@ Nach `ROADMAP-v1.2.md`, Reihenfolge Schritt 1: Datenmodell, Migration, Probespie
 **Prüfungen**
 - 283 Unit-Tests (`tests/simulation.test.ts`: Auswahl, Ablauf mit Nachholen langer Sperren, kein Zurück, Standvorschläge, letzte Simulation) und E2E `simulation.spec.ts` (Durchlauf, Neuladen mitten im Lauf, Bewerten, Vorschläge, Speichern, Verlauf).
 - Nicht geprüft: Verhalten auf dem iPad (Vollbild-Noten, Signalton am Ende von Einspielen/Warten).
+
+## v1.2 Schritt 5: Kalender-Import (.ics) und Tagesvorschlag aus dem Kalender (fertig, lokal; nicht veröffentlicht)
+
+**Umfang**
+- **Schema 5:** Tabellen `calendars` (Name, Dateiname, Importzeit, Zeitraum, Anzahl, Einstellung für ganztägige Termine) und `calendarBlocks` (nur Beginn, Ende, Titel, ganztägig). Backup enthält beides (Migration 4 zu 5); der Teilen-Export nie.
+- **Parser** `src/calendar/ics.ts` (rein): VEVENT mit DTSTART/DTEND/DURATION, ganztägige Termine (Ende exklusiv), Zeitzonen (UTC, TZID über Intl, Windows-Namen für Mitteleuropa, schwebend = Gerätezeit), RRULE (täglich und wöchentlich mit INTERVAL, BYDAY, UNTIL, COUNT), EXDATE, geänderte Einzeltermine (RECURRENCE-ID), STATUS:CANCELLED; VALARM, Teilnehmer, Orte und Beschreibungen werden verworfen. Wiederholungen laufen in der Wanduhrzeit der Zone (bleiben über den Sommer-/Winterzeitwechsel bei 10:00). Monatlich/jährlich wird nicht unterstützt: nur der erste Termin, mit Hinweis.
+- **Import** unter Einstellungen → „Kalender und Übezeit“: eine oder mehrere .ics-Dateien. Erneuter Import mit demselben Kalendernamen (`X-WR-CALNAME`) oder Dateinamen **ersetzt** die alten Termine, die Einstellung für ganztägige Termine bleibt. Termine vor mehr als 7 Tagen werden nicht übernommen, endlose Serien für ein Jahr aufgelöst. Liste der Kalender mit Zeitraum, Anzahl, Importdatum, Löschen und Auswahl für ganztägige Termine (ignorieren / Tag blockieren / Tag als frei markieren).
+- **Verfügbare Zeit** `src/calendar/availability.ts` (rein): Übefenster (08:00–22:00), Puffer 60 Min. davor und 30 danach, Dienstzeit des Tages mal Faktor 0,5 wird vom Spiel-Limit abgezogen, Titel-Filter (Standard „Übezeit“), Fenster unter 15 Min. entfallen. Ergebnis je Tag: freie Fenster, freie Zeit, Dienst, Puffer, empfohlene Spielzeit. Alle Werte in den Einstellungen.
+- **Wochenansicht** „Die nächsten 7 Tage“ oben im Bereich Probespiele (Balken frei/Puffer/Dienst, nur Information).
+- **Tagesvorschlag:** Länge = freie Zeit ab jetzt, gedeckelt durch Limit minus Dienstlast minus heute Gespieltes, auf 5 Min. abgerundet. Über 90 Min. **zwei Einheiten** (etwa 45 % / 55 %, z. B. „Vormittag 60 Min. / Nachmittag 75 Min.“); die zweite wird erst beim Antippen erzeugt, sieht also den Stand nach der ersten. Bleibt keine Zeit, wird eine kurze Einheit (10 Min.) mit Hinweis angeboten. Taper-Tag und Probespieltag behalten ihre Kürze. Ohne Kalenderdaten gilt wie vorher die zuletzt genutzte Länge. Die Karte nennt Herkunft der Länge, freie Zeit und Dienst.
+- Startseite erinnert nach 7 Tagen an einen neuen Import.
+
+**Prüfungen**
+- 311 Unit-Tests (`tests/ics.test.ts`: Zeitzonen und Zeitwechsel, Einzel-/Ganztagstermine, RRULE/EXDATE/COUNT/UNTIL/INTERVAL, Zeitwechsel in Serien, Überschreibungen, Horizont; `tests/calendar.test.ts`: freie Fenster, Puffer, Überlappungen, Mitternacht, Filter, ganztägig, „jetzt“, Tagesvorschlag, Import-Ersetzen, Backup und Teilen-Export, Altbackup) und E2E `kalender.spec.ts` (Import, Wochenansicht, Vorschlag aus dem Kalender, erneuter Import ersetzt).
+- Nicht geprüft: echte Dienstplan-Dateien (z. B. aus dem Kalender-Export des Orchesters), iPad-Dateiauswahl. Echte .ics-Dateien wären der wichtigste Test für den Parser.

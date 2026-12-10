@@ -1,5 +1,5 @@
 import { SCHEMA_VERSION } from "../db/db";
-import type { Annotation, Audition, Category, Exercise, Page, Program, Session, Settings, Source } from "../db/types";
+import type { Annotation, Audition, CalendarBlock, CalendarSource, Category, Exercise, Page, Program, Session, Settings, Source } from "../db/types";
 
 export const BACKUP_APP = "uebe-hub";
 export const DATA_FILE = "data.json";
@@ -49,6 +49,9 @@ export interface BackupData {
   annotations: Annotation[];
   /** Auditions (schema 4). Older backups have none; share exports never contain them. */
   auditions: Audition[];
+  /** Imported calendars with their time blocks (schema 5). Older backups have none; share exports never contain them. */
+  calendars: CalendarSource[];
+  calendarBlocks: CalendarBlock[];
   /** "share" = made for passing on: some sources come without images ("placeholder pages"). Default "backup". */
   exportKind?: "backup" | "share";
   /** Share export only: ids of the sources whose images are included. */
@@ -79,6 +82,8 @@ const MIGRATIONS: Record<number, (d: BackupData) => BackupData> = {
   }),
   // 3 -> 4 (version 1.2): the auditions table appears
   3: (d) => ({ ...d, auditions: d.auditions ?? [] }),
+  // 4 -> 5 (version 1.2): calendars appear
+  4: (d) => ({ ...d, calendars: d.calendars ?? [], calendarBlocks: d.calendarBlocks ?? [] }),
 };
 
 export function migrateBackup(data: BackupData): BackupData {
@@ -111,6 +116,8 @@ export function parseBackupData(text: string): BackupData {
   const data = d as BackupData;
   data.annotations ??= [];
   data.auditions ??= [];
+  data.calendars ??= [];
+  data.calendarBlocks ??= [];
   return data;
 }
 

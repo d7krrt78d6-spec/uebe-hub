@@ -5,6 +5,7 @@
   import { formatBytes, readStorageInfo, requestPersistence, type StorageInfo } from "../db/storage";
   import type { Settings, ThemeSetting } from "../db/types";
   import BackupSection from "../components/BackupSection.svelte";
+  import CalendarSettings from "../components/CalendarSettings.svelte";
   import { app, reloadSettings, updateSettings } from "../lib/app.svelte";
 
   let storage = $state<StorageInfo>({ persisted: "unsupported" });
@@ -136,6 +137,8 @@
   {/each}
   <p class="muted hint">Der Stand einer Stelle gilt für alle Probespiele. Du setzt ihn in der Probespiel-Übersicht, in der Übungsansicht und im Übe-Modus bei „Fertig“.</p>
 </div>
+
+<CalendarSettings />
 
 <h2>Markierungen (Pencil)</h2>
 <div class="card rows">

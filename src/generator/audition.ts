@@ -156,3 +156,62 @@ export function todayLength(mode: DayMode, lastLengthMin: number, limitMin: numb
   len = Math.min(180, Math.max(10, Math.round(len / 5) * 5));
   return { lengthMin: len, remainingMin, limitReached: remainingMin <= 0 };
 }
+
+// ----- today's suggestion with calendar data --------------------------------------------------------------------
+
+/** Above this available time the app suggests two sessions instead of one. */
+export const TWO_UNITS_ABOVE_MIN = 90;
+
+export interface TodayUnit {
+  lengthMin: number;
+  label: string;
+}
+
+export interface TodaySuggestion {
+  units: TodayUnit[];
+  /** Minutes left until the daily limit (can be 0 or negative). */
+  remainingMin: number;
+  limitReached: boolean;
+  /** The length comes from the calendar (otherwise: last used length). */
+  fromCalendar: boolean;
+  /** The calendar leaves no time today (a short session is suggested anyway). */
+  noTime: boolean;
+}
+
+const round5 = (n: number) => Math.round(n / 5) * 5;
+const floor5 = (n: number) => Math.floor(Math.max(0, n) / 5) * 5;
+
+/**
+ * Suggestion for today. Without calendar data: `todayLength`. With data: the free time from now on, capped by the daily
+ * limit minus the duty load (already in `capMin`) minus the time played today. More than 90 minutes: two sessions
+ * (about 45 % / 55 %); the second one is only generated when tapped so it sees the state after the first.
+ * Taper day and audition day keep their own short lengths.
+ */
+export function todaySuggestion(p: {
+  mode: DayMode; lastLengthMin: number; limitMin: number; playedTodayMin: number;
+  /** from `dayAvailability(today, ..., now)`; undefined or hasData false = no calendar data */
+  day?: { hasData: boolean; freeMin: number; capMin: number; windows: { start: number }[] };
+}): TodaySuggestion {
+  const remainingMin = p.limitMin - p.playedTodayMin;
+  if (!p.day?.hasData) {
+    const t = todayLength(p.mode, p.lastLengthMin, p.limitMin, p.playedTodayMin);
+    return { units: [{ lengthMin: t.lengthMin, label: "Heute" }], remainingMin, limitReached: t.limitReached, fromCalendar: false, noTime: false };
+  }
+  const avail = floor5(Math.min(p.day.freeMin, p.day.capMin - p.playedTodayMin));
+  const noTime = avail < 10;
+  const limitReached = remainingMin <= 0;
+  const morning = (p.day.windows[0] ? new Date(p.day.windows[0].start).getHours() : 12) < 12;
+  if (p.mode === "taper" || p.mode === "auditionDay") {
+    const len = p.mode === "taper" ? Math.min(AUDITION_RULES.taperMaxMin, Math.max(10, avail)) : AUDITION_RULES.auditionDayMin;
+    return { units: [{ lengthMin: Math.max(10, round5(len)), label: "Heute" }], remainingMin, limitReached, fromCalendar: true, noTime };
+  }
+  if (noTime) return { units: [{ lengthMin: 10, label: "Heute" }], remainingMin, limitReached, fromCalendar: true, noTime: true };
+  if (avail > TWO_UNITS_ABOVE_MIN) {
+    const first = Math.min(180, floor5(avail * 0.45)), second = Math.min(180, avail - first);
+    return {
+      units: [{ lengthMin: first, label: morning ? "Vormittag" : "Nachmittag" }, { lengthMin: second, label: morning ? "Nachmittag" : "Abend" }],
+      remainingMin, limitReached, fromCalendar: true, noTime: false,
+    };
+  }
+  return { units: [{ lengthMin: Math.min(180, avail), label: "Heute" }], remainingMin, limitReached, fromCalendar: true, noTime: false };
+}

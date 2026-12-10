@@ -109,6 +109,8 @@ export async function planBackup(
   let sessions = await db.sessions.toArray();
   let annotations = await db.annotations.toArray();
   const auditions = share ? [] : await db.auditions.toArray(); // auditions never go along when sharing
+  const calendars = share ? [] : await db.calendars.toArray(); // neither do calendars
+  const calendarBlocks = share ? [] : await db.calendarBlocks.toArray();
 
   if (share) {
     if (share.resetStats) {
@@ -137,6 +139,8 @@ export async function planBackup(
     settings: share ? [] : [{ ...settings, lastBackupAt: now.toISOString() }],
     annotations,
     auditions,
+    calendars,
+    calendarBlocks,
     ...(share ? { exportKind: "share" as const, pagesIncluded: share.sourceIdsWithImages } : {}),
   };
   const dataText = JSON.stringify(data, null, 1);
