@@ -248,3 +248,15 @@ Nach `ROADMAP-v1.2.md`, Reihenfolge Schritt 1: Datenmodell, Migration, Probespie
 
 **Prüfungen**
 - 271 Unit-Tests, darunter `tests/rotation.test.ts` (Plan/Modi, Gewichte, Repertoire nur aus dem Probespielprogramm, Summe exakt, Anteil wächst mit Nähe, Pflichtanteil, Instrumentbündelung, Taper-Tag, Probespieltag, Reroll/Tauschen, Simulation über 27 Tage mit festen Seeds: jede Stelle mindestens 3-mal, „neu“ und „unsicher“ deutlich öfter als „probespielreif“) und E2E `rotation.spec.ts` (Programm für heute, Taper-Tag).
+
+## v1.2 Schritt 4: Probespiel-Simulation (fertig, lokal; nicht veröffentlicht)
+
+**Umfang**
+- Im Probespiel der Button **„Simulation starten“** (Route `#/simulation/<id>`). Einrichten: Einspielzeit (0–30, Standard 10), Wartezeit „vor der Tür“ (0–10), Vorbereitung vor jeder Stelle (Standard 10 Sek.), Auswahl **zufällig („Kommission wählt“) / schwächste zuerst / alle**, Anzahl Stellen (Standard 6), zufällige Reihenfolge (an), Pflichtstück(e) zur Auswahl (kommen zuerst). Das Metronom ist in der Simulation aus (keine Einstellung dafür).
+- Ablauf: Einspielen (Countdown), Wartezeit ohne Noten, dann je Stelle eine **Ansage-Karte** (Werk, Abschnitt, Stimme, Instrument groß, „Wechsel auf …“ bei Instrumentwechsel, Vorbereitungs-Countdown) und die Noten. **Nur „Weiter“**, kein Zurück, kein Wiederholen; Gesamtzeit läuft sichtbar. Die Zeit ist zeitstempelbasiert (stimmt nach Bildschirmsperre), der Lauf überlebt ein Neuladen (localStorage).
+- **Auswertung:** pro Stelle sauber / wackelig / daneben plus Notiz. **Vorschlag für den Stand** (sauber = eine Stufe hoch, „probespielreif“ nur, wenn die letzte Simulation dieser Stelle auch sauber war; wackelig = bleibt, „neu“ wird „unsicher“; daneben = „unsicher“). Die Vorschläge sind einzeln abwählbar und werden erst mit „Speichern“ übernommen. Speichern geht erst, wenn jede Stelle bewertet ist.
+- Gespeichert als `Session` mit `kind: "simulation"` und `auditionId` (zählt zur Spielzeit des Tages, Wartezeit nicht), Einträge mit `result`. Sie erscheint im Verlauf („Simulation“, Ergebnis je Stelle) und im Probespiel in der Karte „Simulationen“.
+
+**Prüfungen**
+- 283 Unit-Tests (`tests/simulation.test.ts`: Auswahl, Ablauf mit Nachholen langer Sperren, kein Zurück, Standvorschläge, letzte Simulation) und E2E `simulation.spec.ts` (Durchlauf, Neuladen mitten im Lauf, Bewerten, Vorschläge, Speichern, Verlauf).
+- Nicht geprüft: Verhalten auf dem iPad (Vollbild-Noten, Signalton am Ende von Einspielen/Warten).

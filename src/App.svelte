@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { app, initApp, applyUpdate } from "./lib/app.svelte";
-  import { router, section } from "./lib/router.svelte";
+  import { router, section, segments } from "./lib/router.svelte";
   import Start from "./routes/Start.svelte";
   import Uebungen from "./routes/Uebungen.svelte";
   import Quellen from "./routes/Quellen.svelte";
@@ -10,6 +10,7 @@
   import Programm from "./routes/Programm.svelte";
   import Probespiele from "./routes/Probespiele.svelte";
   import Ueben from "./routes/Ueben.svelte";
+  import Simulation from "./routes/Simulation.svelte";
 
   const nav = [
     { path: "/", key: "", label: "Start", icon: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10" },
@@ -20,7 +21,9 @@
     { path: "/einstellungen", key: "einstellungen", label: "Einstellungen", icon: "M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2 1-2 3-2-.5a7 7 0 01-2 1.2L14 19h-4l-1-2.3a7 7 0 01-2-1.2L5 16l-2-3 2-1a7 7 0 010-2L3 9l2-3 2 .5a7 7 0 012-1.2L10 3h4l1 2.3a7 7 0 012 1.2L19 6l2 3-2 1a7 7 0 010 2z" },
   ];
 
+  // the simulation belongs to "Probespiele" in the navigation
   const current = $derived(section(router.path));
+  const navKey = $derived(current === "simulation" ? "probespiele" : current);
 
   onMount(() => {
     void initApp();
@@ -31,7 +34,7 @@
   <nav class="nav" aria-label="Hauptnavigation">
     <div class="brand">Übe-Hub</div>
     {#each nav as item (item.path)}
-      <a href={`#${item.path}`} class:active={current === item.key} aria-current={current === item.key ? "page" : undefined}>
+      <a href={`#${item.path}`} class:active={navKey === item.key} aria-current={navKey === item.key ? "page" : undefined}>
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={item.icon} /></svg>
         <span>{item.label}</span>
       </a>
@@ -60,6 +63,8 @@
       <Verlauf />
     {:else if current === "probespiele"}
       <Probespiele />
+    {:else if current === "simulation"}
+      {#key segments(router.path)[1]}<Simulation id={segments(router.path)[1] ?? ""} />{/key}
     {:else if current === "ueben"}
       <Ueben />
     {:else if current === "programm"}

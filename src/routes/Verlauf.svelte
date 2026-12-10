@@ -25,7 +25,7 @@
   const range = $derived(`${weekStart.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} – ${addDays(weekStart, 6).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}`);
   const fmtDate = (iso: string) =>
     new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  const kind = (s: Session) => (s.plannedMin === 0 ? "Einzelübung" : "Programm");
+  const kind = (s: Session) => (s.kind === "simulation" ? "Simulation" : s.kind === "offInstrument" ? "Ohne Instrument" : s.plannedMin === 0 ? "Einzelübung" : "Programm");
 </script>
 
 {#if id}

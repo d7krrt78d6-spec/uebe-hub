@@ -4,7 +4,7 @@
     activeAudition, addItems, applyPastedRows, daysUntil, deleteAudition, duplicateAudition, itemFromExercise, moveInList, setActiveAudition,
     setReadiness, updateAudition, type PasteRow,
   } from "../db/auditions";
-  import type { Audition, AuditionItem, Category, Exercise } from "../db/types";
+  import type { Audition, AuditionItem, Category, Exercise, Session } from "../db/types";
   import AddExerciseDialog from "../components/AddExerciseDialog.svelte";
   import PasteListDialog from "../components/PasteListDialog.svelte";
   import { parseLine } from "../auditions/parse";
@@ -36,6 +36,11 @@
   let open = $state<number | null>(null);
   let sort = $state<SortKey>("order");
 
+  const sessions = live<Session[]>(() => db.sessions.toArray(), []);
+  const sims = $derived(sessions.value.filter((s) => s.kind === "simulation" && s.auditionId === id).sort((x, y) => y.startedAt.localeCompare(x.startedAt)));
+  const resultCount = (s: Session) => ({
+    clean: s.entries.filter((e) => e.result === "clean").length, shaky: s.entries.filter((e) => e.result === "shaky").length, miss: s.entries.filter((e) => e.result === "miss").length,
+  });
   const names = $derived(app.settings?.readinessNames ?? ["Neu", "Unsicher", "Sicher", "Probespielreif"]);
   const prog = $derived(a ? progress(a.items, exById) : undefined);
   const order = $derived(a ? sortedIndices(a.items, exById, sort, new Date()) : []);
@@ -109,6 +114,7 @@
     {#if a.status === "planned"}
       <button class:primary={!isActive} disabled={isActive} onclick={() => setActiveAudition(db, a.id)}>{isActive ? "Aktives Probespiel" : "Als aktiv verwenden"}</button>
     {/if}
+    {#if a.items.length}<a class="btn" href={`#/simulation/${a.id}`}>Simulation starten</a>{/if}
     <button onclick={duplicate}>Duplizieren</button>
     <button class="danger" onclick={remove}>Löschen</button>
   </div>
@@ -155,6 +161,19 @@
           {#if warnTotals.stillNew}<li>{warnTotals.stillNew} {warnTotals.stillNew === 1 ? "Stelle ist" : "Stellen sind"} bei weniger als 14 Tagen Restzeit noch „{levelName("new", names)}“</li>{/if}
         </ul>
       {/if}
+    </section>
+  {/if}
+
+  {#if sims.length}
+    <section class="card" aria-label="Simulationen">
+      <strong>Simulationen ({sims.length})</strong>
+      <ul class="simlist">
+        {#each sims as s (s.id)}
+          {@const r = resultCount(s)}
+          <li><a href={`#/verlauf/${s.id}`}>{new Date(s.startedAt).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}</a>
+            <span class="muted">{s.actualMin} Min. · {r.clean} sauber, {r.shaky} wackelig, {r.miss} daneben</span></li>
+        {/each}
+      </ul>
     </section>
   {/if}
 
@@ -241,6 +260,9 @@
 {/if}
 
 <style>
+  .btn { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 1rem; border-radius: 12px; text-decoration: none; border: 1px solid var(--accent); background: var(--surface); color: inherit; }
+  .simlist { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .3rem; }
+  .simlist li { display: flex; gap: .8rem; flex-wrap: wrap; }
   .actions { display: flex; gap: .6rem; flex-wrap: wrap; margin: .8rem 0; }
   .edit { margin-bottom: 1rem; }
   .edit summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; font-weight: 600; }

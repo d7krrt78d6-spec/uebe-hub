@@ -33,7 +33,7 @@
 {:else if s}
   <h1>{fmt(s.startedAt)}</h1>
   <p class="muted">
-    {s.plannedMin === 0 ? "Einzelübung" : template?.name ? `Vorlage „${template.name}“` : "Programm"}
+    {s.kind === "simulation" ? "Probespiel-Simulation" : s.plannedMin === 0 ? "Einzelübung" : template?.name ? `Vorlage „${template.name}“` : "Programm"}
     · {s.actualMin} Min.{s.plannedMin ? ` (geplant ${s.plannedMin})` : ""}
   </p>
   {#if s.rating}<p class="stars" aria-label={`Bewertung ${s.rating} von 5`}>{"★".repeat(s.rating)}{"☆".repeat(5 - s.rating)}</p>{/if}
@@ -50,7 +50,9 @@
               {e.done ? "✓" : "–"}
               {#if ex}<a href={`#/uebungen/${ex.id}`}>{ex.title}</a>{:else}<span class="muted">(Übung gelöscht)</span>{/if}
             </span>
-            <span class="muted">{e.actualMin} von {e.plannedMin} Min.{e.tempo ? ` · ${e.tempo} BPM` : ""}</span>
+            <span class="muted">
+              {#if e.result}{e.result === "clean" ? "sauber" : e.result === "shaky" ? "wackelig" : "daneben"}{:else}{e.actualMin} von {e.plannedMin} Min.{/if}{e.tempo ? ` · ${e.tempo} BPM` : ""}
+            </span>
           </div>
           {#if e.note}<p class="muted note">{e.note}</p>{/if}
         </li>
