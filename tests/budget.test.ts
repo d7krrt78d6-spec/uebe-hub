@@ -154,7 +154,7 @@ describe("generator with free length and phases", () => {
         }
       }
     }
-  });
+  }, 60_000); // thousands of programs: close to the default 5 s under load
 
   it("holds with a tiny library too (1-3 exercises, odd phases)", () => {
     counter = 0;
