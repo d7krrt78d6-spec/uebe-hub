@@ -11,6 +11,9 @@
   import type { Phase } from "../db/types";
   import { live } from "../lib/live.svelte";
   import { navigate } from "../lib/router.svelte";
+  import { activeAudition, daysUntil } from "../db/auditions";
+  import { progress, summaryText } from "../auditions/readiness";
+  import type { Audition } from "../db/types";
 
   const categories = live<Category[]>(() => db.categories.orderBy("order").filter((c) => !c.archived).toArray(), []);
   const exercises = live<Exercise[]>(() => db.exercises.toArray(), []);
@@ -21,6 +24,11 @@
   async function discardOpen() {
     if (confirm("Die offene Einheit verwerfen?")) await clearPractice(db);
   }
+
+  const auditions = live<Audition[]>(() => db.auditions.toArray(), []);
+  const audition = $derived(activeAudition(auditions.value, app.settings?.activeAuditionId, new Date()));
+  const auditionDays = $derived(audition ? daysUntil(audition.date, new Date()) : 0);
+  const auditionProgress = $derived(audition ? progress(audition.items, new Map(exercises.value.map((e) => [e.id, e]))) : undefined);
 
   let focus = $state<string[]>([]);
   let phases = $state<Phase[]>([...PHASE_ORDER]);
@@ -107,6 +115,16 @@
     {backup.days === undefined ? "Du hast noch kein Backup erstellt." : `Dein letztes Backup ist ${backup.days} Tage alt.`}
     Sichere deine Daten unter <a href="#/einstellungen">Einstellungen</a>.
   </div>
+{/if}
+
+{#if audition && auditionProgress}
+  <a class="card aud" href={`#/probespiele/${audition.id}`}>
+    <span>
+      <strong>{audition.orchestra}{audition.position ? ` · ${audition.position}` : ""}</strong>
+      <span class="muted">{auditionDays === 0 ? "heute" : auditionDays === 1 ? "morgen" : `noch ${auditionDays} Tage`} · {summaryText(audition, auditionProgress)}</span>
+    </span>
+    <span class="meter" aria-hidden="true"><span style:width={`${audition.items.length ? (auditionProgress.ready / audition.items.length) * 100 : 0}%`}></span></span>
+  </a>
 {/if}
 
 <h2>Programm erstellen</h2>
@@ -208,6 +226,10 @@
 {/if}
 
 <style>
+  .aud { display: grid; gap: .5rem; text-decoration: none; color: inherit; margin: .6rem 0; }
+  .aud > span:first-child { display: grid; }
+  .meter { height: 10px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
+  .meter span { display: block; height: 100%; background: #2e9d57; }
   .statrow { display: flex; gap: 2.5rem; flex-wrap: wrap; }
   .statrow div { display: grid; }
   .statrow strong { font-size: 1.8rem; }

@@ -237,4 +237,6 @@ export interface Settings extends Base {
   fingerDrawing: boolean;
   /** v1.2: the audition the generator and the start page focus on (default: the next one). */
   activeAuditionId?: string;
+  /** Names of the four readiness levels (new, shaky, solid, ready). */
+  readinessNames: [string, string, string, string];
 }

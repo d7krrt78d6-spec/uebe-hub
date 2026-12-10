@@ -2,7 +2,10 @@
   import { db } from "../db/db";
   import { deleteExercise, setFlag } from "../db/exercises";
   import type { Category, Exercise, Session, Source } from "../db/types";
+  import ReadinessPicker from "../components/ReadinessPicker.svelte";
   import ScoreViewer from "../components/ScoreViewer.svelte";
+  import { app } from "../lib/app.svelte";
+  import { setReadiness } from "../db/auditions";
   import { live } from "../lib/live.svelte";
   import { navigate } from "../lib/router.svelte";
   import { startSingle } from "../practice/start";
@@ -85,6 +88,12 @@
     {/if}
   </div>
 
+  <h2>Probespiel-Stand</h2>
+  <div class="card">
+    <ReadinessPicker value={e.readiness} names={app.settings?.readinessNames ?? []} onpick={(l) => setReadiness(db, id, l)} label="Probespiel-Stand" />
+    {#if e.readinessUpdatedAt}<p class="muted small">Zuletzt gesetzt am {fmt(e.readinessUpdatedAt)}. Gilt für alle Probespiele.</p>{/if}
+  </div>
+
   <h2>Angaben</h2>
   <dl class="card facts">
     <div><dt>Quelle</dt><dd>{source ? source.title : "–"}</dd></div>
@@ -147,6 +156,7 @@
   dt { color: var(--text-muted); font-size: .85rem; }
   dd { margin: 0; }
   .pre { white-space: pre-wrap; }
+  .small { font-size: .85rem; margin: .4rem 0 0; }
   .spark { width: 100%; height: 70px; }
   .tlist { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; }
   .tlist li { display: flex; justify-content: space-between; min-height: 32px; align-items: center; }

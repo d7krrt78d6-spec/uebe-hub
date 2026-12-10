@@ -2,12 +2,16 @@
   import { db } from "../db/db";
   import {
     activeAudition, addItems, applyPastedRows, daysUntil, deleteAudition, duplicateAudition, itemFromExercise, moveInList, setActiveAudition,
-    updateAudition, type PasteRow,
+    setReadiness, updateAudition, type PasteRow,
   } from "../db/auditions";
   import type { Audition, AuditionItem, Category, Exercise } from "../db/types";
   import AddExerciseDialog from "../components/AddExerciseDialog.svelte";
   import PasteListDialog from "../components/PasteListDialog.svelte";
   import { parseLine } from "../auditions/parse";
+  import { LEVELS, LEVEL_COLOR, levelName, levelOf, progress, sortedIndices, summaryText, warningText, warnings, type SortKey } from "../auditions/readiness";
+  import ReadinessPicker from "../components/ReadinessPicker.svelte";
+  import { startSingle } from "../practice/start";
+  import { daysSince } from "../lib/exerciseQuery";
   import { app } from "../lib/app.svelte";
   import { live } from "../lib/live.svelte";
   import { navigate } from "../lib/router.svelte";
@@ -30,6 +34,25 @@
   let quick = $state(false);
   let q = $state({ composer: "", work: "", passage: "", voice: "", instrument: "", kind: "excerpt" as AuditionItem["kind"] });
   let open = $state<number | null>(null);
+  let sort = $state<SortKey>("order");
+
+  const names = $derived(app.settings?.readinessNames ?? ["Neu", "Unsicher", "Sicher", "Probespielreif"]);
+  const prog = $derived(a ? progress(a.items, exById) : undefined);
+  const order = $derived(a ? sortedIndices(a.items, exById, sort, new Date()) : []);
+  const warnByItem = $derived(a ? a.items.map((it) => warnings(exById.get(it.exerciseId), days, new Date())) : []);
+  const warnTotals = $derived.by(() => {
+    const t = { noMusic: 0, notPlayed: 0, stillNew: 0 };
+    for (const ws of warnByItem) for (const w of ws) if (w.kind in t) t[w.kind as keyof typeof t]++;
+    return t;
+  });
+  const lastText = (e: Exercise | undefined) => {
+    if (!e?.lastPracticedAt) return "noch nie gespielt";
+    const d = Math.floor(daysSince(e.lastPracticedAt, new Date()));
+    return d <= 0 ? "heute gespielt" : d === 1 ? "gestern gespielt" : `vor ${d} Tagen gespielt`;
+  };
+  async function practice(e: Exercise) {
+    if (await startSingle(e)) navigate("/ueben");
+  }
 
   const setItems = (items: AuditionItem[]) => updateAudition(db, id, { items });
   const patch = (p: Partial<Audition>) => updateAudition(db, id, p);
@@ -109,7 +132,40 @@
     <label class="wide">Notizen<textarea rows="3" value={a.notes ?? ""} onchange={(e) => patch({ notes: e.currentTarget.value.trim() || undefined })}></textarea></label>
   </details>
 
+  {#if prog && a.items.length}
+    <section class="card overview" aria-label="Bereitschaft">
+      <div class="ohead">
+        <strong class="big">{summaryText(a, prog)}</strong>
+        {#if a.status === "planned"}<span class="muted">{days >= 0 ? `noch ${days} ${days === 1 ? "Tag" : "Tage"}` : "Termin vorbei"}</span>{/if}
+      </div>
+      <div class="stack" role="img" aria-label={LEVELS.map((l) => `${levelName(l, names)}: ${prog.counts[l]}`).join(", ")}>
+        {#each [...LEVELS].reverse() as l (l)}
+          {#if prog.counts[l]}<span style:flex={prog.counts[l]} style:background={LEVEL_COLOR[l]}></span>{/if}
+        {/each}
+      </div>
+      <div class="legend">
+        {#each [...LEVELS].reverse() as l (l)}
+          <span><i style:background={LEVEL_COLOR[l]}></i>{levelName(l, names)} {prog.counts[l]}</span>
+        {/each}
+      </div>
+      {#if warnTotals.noMusic || warnTotals.notPlayed || warnTotals.stillNew}
+        <ul class="warns" role="status">
+          {#if warnTotals.noMusic}<li>{warnTotals.noMusic} {warnTotals.noMusic === 1 ? "Stelle" : "Stellen"} ohne Noten</li>{/if}
+          {#if warnTotals.notPlayed}<li>{warnTotals.notPlayed} {warnTotals.notPlayed === 1 ? "Stelle" : "Stellen"} seit mehr als 7 Tagen nicht gespielt</li>{/if}
+          {#if warnTotals.stillNew}<li>{warnTotals.stillNew} {warnTotals.stillNew === 1 ? "Stelle ist" : "Stellen sind"} bei weniger als 14 Tagen Restzeit noch „{levelName("new", names)}“</li>{/if}
+        </ul>
+      {/if}
+    </section>
+  {/if}
+
   <h2>Programm ({a.items.length})</h2>
+  {#if a.items.length > 1}
+    <label class="sortrow">Sortierung
+      <select bind:value={sort}>
+        <option value="order">Reihenfolge der Einladung</option><option value="level">Schwächste zuerst</option><option value="lastPlayed">Am längsten nicht gespielt zuerst</option>
+      </select>
+    </label>
+  {/if}
   <div class="actions">
     <button class="primary" onclick={() => (pasting = true)}>Liste einfügen …</button>
     <button onclick={() => (adding = true)}>+ Stelle aus der Datenbank</button>
@@ -133,25 +189,36 @@
   {/if}
 
   <ol class="items">
-    {#each a.items as it, i (it.exerciseId)}
+    {#each order as i (a.items[i].exerciseId)}
+      {@const it = a.items[i]}
       {@const e = exById.get(it.exerciseId)}
       <li class="card">
         <div class="line">
+          <span class="lamp" style:background={LEVEL_COLOR[levelOf(e)]} title={levelName(levelOf(e), names)}></span>
           <span class="num">{i + 1}</span>
           <span class="info">
             {#if e}<a href={`#/uebungen/${e.id}`}><strong>{e.title}</strong></a>{:else}<strong class="muted">(Übung gelöscht)</strong>{/if}
             <span class="muted small">
               {it.kind === "required" ? "Pflichtstück" : "Orchesterstelle"}{it.voice ? ` · ${it.voice}` : ""}{it.instrument ? ` · ${it.instrument}` : ""}
-              {#if e && !e.pageRefs.length} · <span class="warn">Noten fehlen</span>{/if}
+              · {lastText(e)}{e?.tempoCurrent ? ` · ${e.tempoCurrent} BPM` : ""}
             </span>
+            {#if warnByItem[i]?.length}
+              <span class="small warn">{warnByItem[i].map(warningText).join(" · ")}</span>
+            {/if}
           </span>
           <span class="btns">
-            <button onclick={() => setItems(moveInList(a.items, i, i - 1))} disabled={i === 0} aria-label="Nach oben">↑</button>
-            <button onclick={() => setItems(moveInList(a.items, i, i + 1))} disabled={i === a.items.length - 1} aria-label="Nach unten">↓</button>
+            {#if e}<button onclick={() => practice(e)} aria-label="Jetzt üben" title="Jetzt üben">▶</button>{/if}
+            {#if sort === "order"}
+              <button onclick={() => setItems(moveInList(a.items, i, i - 1))} disabled={i === 0} aria-label="Nach oben">↑</button>
+              <button onclick={() => setItems(moveInList(a.items, i, i + 1))} disabled={i === a.items.length - 1} aria-label="Nach unten">↓</button>
+            {/if}
             <button onclick={() => (open = open === i ? null : i)} aria-expanded={open === i} aria-label="Angaben">⋯</button>
             <button class="danger" onclick={() => setItems(a.items.filter((_, k) => k !== i))} aria-label="Entfernen">×</button>
           </span>
         </div>
+        {#if e}
+          <div class="rrow"><ReadinessPicker value={e.readiness} {names} compact onpick={(l) => setReadiness(db, e.id, l)} label={`Stand von ${e.title}`} /></div>
+        {/if}
         {#if open === i}
           <div class="grid sub">
             <label>Art<select value={it.kind} onchange={(ev) => editItem(i, { kind: ev.currentTarget.value as AuditionItem["kind"] })}><option value="excerpt">Orchesterstelle</option><option value="required">Pflichtstück</option></select></label>
@@ -184,12 +251,23 @@
   .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem; margin-bottom: 1rem; }
   .items { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
   .line { display: flex; align-items: center; gap: .7rem; }
-  .num { width: 1.8rem; text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .num { width: 1.6rem; text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .info { flex: 1; display: grid; min-width: 0; }
   .info a { color: inherit; text-decoration: none; }
   .small { font-size: .85rem; }
   .warn { color: var(--danger); }
   .btns { display: flex; gap: .3rem; }
+  .lamp { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  .rrow { margin-top: .5rem; padding-left: 2.6rem; }
+  .sortrow { display: flex; gap: .6rem; align-items: center; margin: .3rem 0; }
+  .sortrow select { width: auto; flex: 1; max-width: 22rem; }
+  .overview { display: grid; gap: .6rem; margin: 1rem 0; }
+  .ohead { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+  .big { font-size: 1.3rem; }
+  .stack { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+  .legend { display: flex; gap: .9rem; flex-wrap: wrap; font-size: .88rem; color: var(--text-muted); }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: .3rem; }
+  .warns { margin: 0; padding: .5rem .8rem .5rem 1.4rem; background: var(--warn-bg); color: var(--warn-text); border-radius: 10px; font-size: .92rem; }
   .btns button { padding: 0; }
   .sub { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--border); }
 </style>

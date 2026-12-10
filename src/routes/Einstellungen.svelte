@@ -126,6 +126,17 @@
   <p class="muted hint">Taste „M“ startet und stoppt das Metronom im Übe-Modus. Tempo, Taktart, Akzente und Treppe merkt sich die App pro Übung.</p>
 </div>
 
+<h2>Probespiel-Stand</h2>
+<div class="card rows">
+  {#each [0, 1, 2, 3] as l (l)}
+    <label>
+      <span>Stufe {l + 1}</span>
+      <input class="lname" value={s.readinessNames[l]} aria-label={`Name Stufe ${l + 1}`} onchange={(e) => { const n = [...s.readinessNames] as Settings["readinessNames"]; n[l] = e.currentTarget.value.trim() || s.readinessNames[l]; set({ readinessNames: n }); }} />
+    </label>
+  {/each}
+  <p class="muted hint">Der Stand einer Stelle gilt für alle Probespiele. Du setzt ihn in der Probespiel-Übersicht, in der Übungsansicht und im Übe-Modus bei „Fertig“.</p>
+</div>
+
 <h2>Markierungen (Pencil)</h2>
 <div class="card rows">
   {#each [0, 1, 2] as l (l)}

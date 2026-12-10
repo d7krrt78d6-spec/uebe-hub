@@ -4,6 +4,9 @@
   import { clearPractice, finishPractice, loadPractice, savePractice } from "../db/practice";
   import type { Category, Exercise, Page, Source } from "../db/types";
   import MetronomePanel from "../components/MetronomePanel.svelte";
+  import ReadinessPicker from "../components/ReadinessPicker.svelte";
+  import { exercisesInAuditions, setReadiness } from "../db/auditions";
+  import type { Readiness } from "../auditions/readiness";
   import ScoreViewer from "../components/ScoreViewer.svelte";
   import { defaultMetronome } from "../metronome/schedule";
   import type { MetronomeSettings } from "../db/types";
@@ -44,6 +47,8 @@
   let resumed = $state(false);
   let metro: MetronomePanel | undefined = $state();
   let reachedBpm = $state<number | undefined>();
+  let readinessInput = $state<Readiness | undefined>();
+  const inAuditions = live<Set<string>>(() => exercisesInAuditions(db), new Set());
 
   function persist(next: PracticeState) {
     st = touch(next, Date.now());
@@ -125,6 +130,7 @@
       tempoInput = undefined;
       noteInput = "";
       reachedBpm = undefined;
+      readinessInput = undefined;
     }
   });
 
@@ -137,7 +143,13 @@
   });
 
   // --- actions -----------------------------------------------------------------
-  const finishStep = (done: boolean) => st && persist(advance(st, Date.now(), { done, tempo: tempoInput, note: noteInput }));
+  function finishStep(done: boolean) {
+    if (!st) return;
+    // optional: the readiness chosen for an audition piece is stored with "Fertig" (not when skipping)
+    if (done && ex && readinessInput && readinessInput !== ex.readiness) void setReadiness(db, ex.id, readinessInput);
+    persist(advance(st, Date.now(), { done, tempo: tempoInput, note: noteInput }));
+  }
+  const showReadiness = $derived(!!ex && (inAuditions.value.has(ex.id) || !!ex.readiness || !!ex.composer || !!ex.work));
   const toggle = () => { resumed = false; if (st) persist(togglePause(st, Date.now())); };
   const plusMinute = () => st && persist(addMinute(st, Date.now()));
   const startNow = () => st && persist(skipTransition(st, Date.now()));
@@ -318,6 +330,11 @@
               <button onclick={() => bumpTempo(4)} aria-label="Tempo +4">+</button>
             </div>
             <input type="text" placeholder="Notiz (optional)" aria-label="Notiz zur Übung" bind:value={noteInput} />
+            {#if showReadiness && ex}
+              <div class="rd"><span class="muted">Stand</span>
+                <ReadinessPicker value={readinessInput ?? ex.readiness} names={app.settings?.readinessNames ?? []} compact onpick={(l) => (readinessInput = l)} label="Probespiel-Stand" />
+              </div>
+            {/if}
           </div>
         {/if}
 
@@ -412,6 +429,7 @@
   .tval { min-width: 3rem; text-align: center; font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .quick input { min-height: var(--tap); padding: 0 .7rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
   .reach { justify-self: start; }
+  .rd { display: grid; gap: .25rem; }
   .overall { display: grid; gap: .3rem; }
   .link { border: none; background: transparent; justify-self: start; padding: 0; color: var(--accent); }
   .up { margin: 0; padding: 0; list-style: none; display: grid; gap: .2rem; }

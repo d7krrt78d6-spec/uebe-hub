@@ -220,3 +220,16 @@ Nach `ROADMAP-v1.2.md`, Reihenfolge Schritt 1: Datenmodell, Migration, Probespie
 - 247 Unit-Tests (Parser mit realistischen Einladungszeilen, Abgleich, Probespiel-Funktionen, Datumsrechnung, Migration 3 zu 4, Backup-Roundtrip, Teilen-Export ohne Probespiele, 1.1-Backup importierbar), dazu der E2E-Test `probespiele.spec.ts` (Anlegen, Liste einfügen mit Vorschau, nichts vor der Bestätigung angelegt, dieselbe Stelle in zwei Probespielen = eine Übung).
 
 **Hinweis zum Parser:** Er ist bewusst heuristisch. Für echte Einladungen wären 5 bis 10 Originalzeilen hilfreich, um die Erkennung nachzuschärfen.
+
+## v1.2 Schritt 2: Bereitschaft und Übersicht (fertig, lokal; nicht veröffentlicht)
+
+**Umfang**
+- Vier Stufen pro Übung (`readiness`: neu, unsicher, sicher, probespielreif, mit Datum), global für alle Probespiele. Die Namen sind unter Einstellungen → Probespiel-Stand umbenennbar. Ohne Angabe gilt „neu“.
+- **Übersicht im Probespiel:** „x von y probespielreif“, Countdown, gestapelter Balken mit Legende, Ampel an jeder Stelle (grau, rot, gelb, grün), je Stelle Stimme, Instrument, zuletzt gespielt, letztes Tempo, Stufenwahl direkt in der Zeile, „Jetzt üben“. Sortierung: Reihenfolge der Einladung (nur dort ist Umsortieren möglich), schwächste zuerst, am längsten nicht gespielt zuerst.
+- **Warnhinweise:** Stellen ohne Noten, seit mehr als 7 Tagen (oder noch nie) nicht gespielt, noch „neu“ bei weniger als 14 Tagen Restzeit. Zusammenfassung oben, Details in der Zeile; nach dem Termin keine Warnungen mehr.
+- **Stand setzen:** in der Übersicht, in der Übungsansicht und im Übe-Modus bei „Fertig“ (vorbelegt mit dem bisherigen Stand, wird bei „Überspringen“ nicht gespeichert).
+- **Startseite:** Karte des aktiven Probespiels mit Countdown, Fortschritt und Balken. Der Button „Programm für heute“ gehört zu Schritt 3 und fehlt noch.
+- Backup enthält den Stand, der Teilen-Export setzt ihn zurück.
+
+**Prüfungen**
+- 255 Unit-Tests (Stufen, Fortschritt, Warngrenzen genau bei 7 und 14 Tagen, Sortierung, Datenbank, Einstellungen) und der E2E-Test `bereitschaft.spec.ts` (Übersicht, Warnungen, Stufen setzen, Sortierung, Startseitenkarte, Üben mit Stand bei „Fertig“, Übungsansicht).

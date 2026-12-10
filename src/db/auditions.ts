@@ -146,3 +146,15 @@ export async function applyPastedRows(
   }
   return { items, created };
 }
+
+/** Sets the readiness of an exercise (global, applies to all auditions). */
+export async function setReadiness(db: UebeHubDB, exerciseId: string, level: NonNullable<Exercise["readiness"]> | undefined): Promise<void> {
+  await db.exercises.update(exerciseId, { readiness: level, readinessUpdatedAt: level ? nowIso() : undefined, updatedAt: nowIso() });
+}
+
+/** Ids of all exercises that belong to the programme of any planned audition. */
+export async function exercisesInAuditions(db: UebeHubDB): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const a of await db.auditions.toArray()) if (a.status === "planned") for (const i of a.items) out.add(i.exerciseId);
+  return out;
+}

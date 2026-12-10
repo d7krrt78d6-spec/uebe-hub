@@ -29,6 +29,7 @@ export function defaultSettings(): Settings {
     layersVisible: [true, true, true],
     annotationsVisible: true,
     fingerDrawing: false,
+    readinessNames: ["Neu", "Unsicher", "Sicher", "Probespielreif"],
   };
 }
 
